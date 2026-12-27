@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0  
 **Date:** December 26, 2026  
-**Location:** `/workspace/flipper-boards/firmware/`
+**Location:** `firmware/` (in the `flipboard` repo)
 
 ## 1. System Architecture & Message Flow
 
@@ -27,7 +27,7 @@ All links between Flipper Zero, ESP32-S3 A, and ESP32-S3 B use a shared binary f
 
 ## 2. Pin Mapping
 
-Matches the wiring table in `/workspace/flipper-boards/plan-lora-inverted/flipper-esp32-lora-perfboard-plan.md`:
+Matches the wiring table in `hardware/plan-lora-power/flipper-esp32-lora-perfboard-plan.md`:
 
 | Link | Source Pin | Destination Pin | ESP32-S3 Peripheral | Baud |
 |---|---|---|---|---|
@@ -99,15 +99,15 @@ Both ESP32-S3 A and ESP32-S3 B expose:
 ### Build Everything on the Box
 ```bash
 # 1. Build Flipper Zero .fap (SDK API 88.2 — binary-compatible with Flipware 88.5)
-cd /workspace/flipper-boards/firmware/flipper_app
-/workspace/flipper-boards/tools/ufbt-venv/bin/ufbt fap_lora_rf_suite
-cp /home/box/.ufbt/build/lora_rf_suite.fap /workspace/flipper-boards/firmware/artifacts/lora_rf_suite.fap
+cd firmware/flipper_app
+ufbt            # builds dist/lora_rf_suite.fap (needs protocol.h beside it; see note below)
+cp dist/lora_rf_suite.fap ../artifacts/lora_rf_suite.fap
 
 # 2. Build both ESP32-S3 A and ESP32-S3 B images (ESP-IDF v5.5.1)
-/workspace/flipper-boards/firmware/esp32_node/build_all.sh
+./firmware/esp32_node/build_all.sh   # set IDF_PATH first; see note
 ```
 
-### Compiled Artifacts (`/workspace/flipper-boards/firmware/artifacts/`)
+### Compiled Artifacts (`firmware/artifacts/`)
 - `lora_rf_suite.fap` — copy to Flipper SD card: `/ext/apps/GPIO/lora_rf_suite.fap`
 - `esp32_a_merged.bin` — first-time USB-C flash to ESP32-S3 A at offset `0x0`
 - `esp32_b_merged.bin` — first-time USB-C flash to ESP32-S3 B at offset `0x0`
