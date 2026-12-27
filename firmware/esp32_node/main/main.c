@@ -5,6 +5,7 @@
 #include "ble_usb_bridge.h"
 #include "rf_survey.h"
 #include "uart_ota.h"
+#include "wifi_attack.h"
 #include "nvs_flash.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -32,6 +33,11 @@ static void on_lora_rx_text(const char* text) {
 static void on_survey_line(const char* line) {
     if (uart_ota_in_progress()) return;
     proto_uart_send_simple(NODE_FLIPPER, CMD_SCAN_RESULT, 0, line, (uint16_t)strlen(line));
+    ble_usb_bridge_send_text(line);
+}
+
+static void on_attack_event(const char* line) {
+    proto_uart_send_simple(NODE_FLIPPER, CMD_ATK_EVENT, 0, line, (uint16_t)strlen(line));
     ble_usb_bridge_send_text(line);
 }
 
@@ -156,6 +162,34 @@ static void on_proto_frame(const proto_frame_t* f) {
         uart_ota_handle_frame(f);
         break;
     }
+    case CMD_ATK_ADD_TARGET: {
+        if (f->len >= 7) {
+            wifi_attack_add_target(f->payload[0], &f->payload[1]);
+        }
+        break;
+    }
+    case CMD_ATK_CLEAR_TGTS: {
+        wifi_attack_clear_targets();
+        break;
+    }
+    case CMD_ATK_START: {
+        rf_survey_stop();
+        rf_attack_type_t t = (f->len >= 1) ? (rf_attack_type_t)f->payload[0] : ATK_DEAUTH;
+        uint8_t param = (f->len >= 2) ? f->payload[1] : 0;
+        esp_err_t e = wifi_attack_start(t, param);
+        char m[80];
+        snprintf(m, sizeof(m), "%s attack t=%d tgts=%u %s", NODE_NAME_STR, (int)t,
+                 (unsigned)wifi_attack_target_count(), (e == ESP_OK) ? "started" : "FAILED");
+        proto_uart_send_simple(NODE_FLIPPER, CMD_ATK_EVENT, 0, m, (uint16_t)strlen(m));
+        break;
+    }
+    case CMD_ATK_STOP: {
+        wifi_attack_stop();
+        proto_uart_send_simple(NODE_FLIPPER, CMD_ATK_EVENT, 0,
+                               NODE_NAME_STR " attack stopped",
+                               (uint16_t)strlen(NODE_NAME_STR " attack stopped"));
+        break;
+    }
     default:
         break;
     }
@@ -176,6 +210,7 @@ void app_main(void) {
     ESP_ERROR_CHECK(lora_bridge_init(on_lora_rx_text));
     ESP_ERROR_CHECK(ble_usb_bridge_init(on_client_line));
     ESP_ERROR_CHECK(rf_survey_init(on_survey_line));
+    ESP_ERROR_CHECK(wifi_attack_init(on_attack_event));
 
     ESP_LOGW(TAG, "%s v%s booted", NODE_NAME_STR, FW_VERSION_STR);
     proto_uart_send_log(NODE_NAME_STR " v" FW_VERSION_STR " ready");

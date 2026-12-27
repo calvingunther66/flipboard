@@ -6,6 +6,7 @@ idf_component_register(
         "rf_survey.c"
         "ble_usb_bridge.c"
         "uart_ota.c"
+        "wifi_attack.c"
     INCLUDE_DIRS
         "."
         "../../common"

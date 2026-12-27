@@ -1,0 +1,10 @@
+App(
+    appid="marauder_rf",
+    name="Marauder RF (ESP32)",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="marauder_rf_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version="1.0",
+    fap_description="Active 2.4GHz suite (deauth/beacon/probe/PMKID) over the dual ESP32-S3 node. Authorized/own-network testing only.",
+)

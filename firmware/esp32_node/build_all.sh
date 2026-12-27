@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export PATH="/workspace/flipper-boards/tools/cmake-venv/bin:$PATH"
-export IDF_PATH=/workspace/esp32-mesh/.esp-idf
-source /workspace/esp32-mesh/.esp-idf/export.sh >/dev/null 2>&1
+# ESP-IDF: honour an existing $IDF_PATH (e.g. ~/esp/esp-idf). Source its export.sh if idf.py
+# is not already on PATH. (Original hardcoded /workspace paths from the build box were removed.)
+: "${IDF_PATH:?Set IDF_PATH to your ESP-IDF v5.x checkout, or run '. $IDF_PATH/export.sh' first}"
+if ! command -v idf.py >/dev/null 2>&1; then
+    # shellcheck disable=SC1091
+    source "$IDF_PATH/export.sh" >/dev/null 2>&1 || true
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ART_DIR="$SCRIPT_DIR/../artifacts"
