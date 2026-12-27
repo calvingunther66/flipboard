@@ -24,11 +24,15 @@ Pin map used by the firmware, matching `hardware/plan-lora-power/`:
 - A GPIO1 TX to B GPIO18, and B GPIO17 TX to A GPIO2
 - Each ESP32 GPIO6 TX to its LoRa board GPIO5, and LoRa GPIO4 to ESP32 GPIO7
 
-The 2.4 GHz firmware is passive Wi-Fi and Bluetooth scanning only.
+The base 2.4 GHz firmware is passive Wi-Fi and Bluetooth scanning only. An optional
+**active suite** (deauth / beacon / probe / PMKID), adapted from ESP32 Marauder (MIT),
+can be built in and driven by a separate Flipper app — see `MARAUDER.md`. Use the active
+features only on networks you own or are authorized to test.
 
 Built images are in `firmware/artifacts/`:
 
-- `lora_rf_suite.fap`: copy to `SD:/apps/GPIO/lora_rf_suite.fap`
+- `lora_rf_suite.fap`: copy to `SD:/apps/GPIO/lora_rf_suite.fap` (passive survey + LoRa)
+- `marauder_rf.fap`: copy to `SD:/apps/GPIO/marauder_rf.fap` (active 2.4 GHz suite; see `MARAUDER.md`)
 - `esp32_a_merged.bin` and `esp32_b_merged.bin`: first flash over USB-C at offset `0x0`
 - `esp32_a.bin` and `esp32_b.bin`: later updates from the Flipper app over UART, after that first USB flash
 

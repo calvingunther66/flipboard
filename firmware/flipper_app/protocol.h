@@ -36,6 +36,12 @@ typedef enum {
     CMD_OTA_END        = 0x32,
     CMD_OTA_ACK        = 0x33,
     CMD_LOG_TEXT       = 0x40,
+    /* Active 2.4 GHz ("Marauder-lite") suite. Authorized/own-network testing only. */
+    CMD_ATK_ADD_TARGET = 0x50, /* payload: channel(1) + bssid(6) */
+    CMD_ATK_CLEAR_TGTS = 0x51, /* clear target list */
+    CMD_ATK_START      = 0x52, /* payload: type(1) + param(1) (rf_attack_type_t) */
+    CMD_ATK_STOP       = 0x53,
+    CMD_ATK_EVENT      = 0x54, /* ESP->Flipper: status / handshake / PMKID text line */
 } proto_cmd_t;
 
 typedef enum {
@@ -51,6 +57,17 @@ typedef enum {
     SCAN_MODE_BLE         = 2,
     SCAN_MODE_DUAL        = 3,
 } rf_scan_mode_t;
+
+#define ATK_MAX_TARGETS 16
+
+typedef enum {
+    ATK_DEAUTH          = 1, /* broadcast deauth from each selected AP's BSSID */
+    ATK_BEACON_RANDOM   = 2, /* beacon spam, random SSIDs */
+    ATK_BEACON_RICKROLL = 3, /* beacon spam, Rick Astley lyric SSIDs */
+    ATK_BEACON_FUNNY    = 4, /* beacon spam, joke SSIDs */
+    ATK_PROBE_FLOOD     = 5, /* probe-request flood for selected SSIDs */
+    ATK_PMKID_HARVEST   = 6, /* passive EAPOL/PMKID capture, emit as hex */
+} rf_attack_type_t;
 
 typedef struct {
     uint8_t dst;
