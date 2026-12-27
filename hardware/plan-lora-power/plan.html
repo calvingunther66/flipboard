@@ -1,0 +1,154 @@
+<html><head><meta charset="utf-8"><style>body{font-family:sans-serif;font-size:12pt} img{width:100%;margin:12px 0;page-break-before:always} table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:4px 8px;font-size:10pt}</style></head><body>
+<h1>Flipper Zero + two ESP32-S3 + two LoRa32 V3 perfboard plan, one USB-C power cable</h1>
+<p>Revision of the inverted LoRa perfboard plan. The two Lonely Binary ESP32-S3 boards stay turned 180°: USB-C ends down toward the Flipper, antenna ends up. The LoRa32 V3 boards stay USB-C up, antenna ends down. This revision changes power and shortens signal wires. Nothing was purchased, and no Amazon order was touched.</p>
+<h2>What changed</h2>
+<ul>
+<li>At most one USB-C power cable. It plugs into ESP32-S3 A, not into the Flipper.</li>
+<li>ESP32-S3 A powers ESP32-S3 B from A&#x27;s 5V pin to B&#x27;s 5V pin.</li>
+<li>Flipper pin 1 (5V) powers both LoRa32 V3 boards through their 5V pins.</li>
+<li>Flipper pin 9 (3.3 V) stays unconnected.</li>
+<li>LoRa UART on each ESP32-S3 moves from GPIO13/GPIO14, which sit near the bottom after the inversion, to GPIO6/GPIO7, which sit near the antenna end.</li>
+<li>The A-to-B UART moves on ESP32-S3 A from GPIO17/GPIO18, on A&#x27;s outer left, to GPIO1/GPIO2, on A&#x27;s side facing B. B stays on GPIO17/GPIO18.</li>
+<li>The Flipper link is unchanged: Flipper TX pin 13 to ESP32-S3 A GPIO16, and A GPIO15 to Flipper RX pin 14. Shared ground stays.</li>
+<li>The logical links stay a tree. The Flipper still talks only to A.</li>
+</ul>
+<h2>Board and placement</h2>
+<p>Use the 9 × 15 cm double-sided perfboard, Amazon B08WJBS4HK. Stand it upright on the Flipper: 90 mm wide and 150 mm tall. The holes are on a 2.54 mm grid. The board is 1.6 mm thick.</p>
+<p>Look at the component side with the Flipper edge at the bottom. Pin 1 (5V) is on the left, and pin 18 (GND) is on the right.</p>
+<p>Footprints are unchanged from the inverted plan.</p>
+<ul>
+<li>Header row: about 5 mm up from the bottom.</li>
+<li>ESP32 USB-C ends: 24 mm up. ESP32 antenna ends: 86.7 mm up.</li>
+<li>ESP32-S3 A left edge: 7 mm. ESP32-S3 B left edge: 57.6 mm.</li>
+<li>LoRa antenna ends: 95 mm up. LoRa USB-C ends: 145.2 mm up.</li>
+<li>LoRa A left edge: 7 mm. LoRa B left edge: 57.5 mm.</li>
+<li>Gap between an ESP32 antenna end and the LoRa antenna end above it: about 8 mm.</li>
+<li>Below each ESP32 USB-C end: 24 mm to the bottom edge, about 19 mm to the Flipper header row.</li>
+</ul>
+<p>After the 180° turn, pin 1 of each ESP32 row is at the top antenna end. The module left header is on the viewer&#x27;s left. LoRa boards stay USB-C up, so J2 is on the viewer&#x27;s left and J3 is on the viewer&#x27;s right.</p>
+<p>The one USB-C plug on A points down toward the Flipper. Bend that cable aside before it reaches the Flipper. A right-angle USB-C cable is easier there, but it is not required and is not added to the shopping list.</p>
+<p>Antenna mounts stay as in the inverted plan. The two 2.4 GHz SMA bulkheads stay at the top corners. The two 915 MHz antennas stay inboard on the top edge. Each ESP32 U.FL cable leaves the 8 mm gap toward the outer edge. Each LoRa coax leaves that gap toward the center. Do not transmit on a LoRa board until its antenna is connected.</p>
+<h2>Power scheme</h2>
+<p>The one USB-C power cable plugs into ESP32-S3 A. That cable powers A.</p>
+<table>
+<tr><th>Board</th><th>Power source</th></tr>
+<tr><td>ESP32-S3 A</td><td>Its own USB-C cable, the only USB-C power cable</td></tr>
+<tr><td>ESP32-S3 B</td><td>ESP32-S3 A 5V pin, module left pin 21, wired to B 5V pin, module left pin 21</td></tr>
+<tr><td>LoRa32 V3 A</td><td>Flipper pin 1 (5V) to LoRa A 5V, J2 pin 2</td></tr>
+<tr><td>LoRa32 V3 B</td><td>Flipper pin 1 (5V) to LoRa B 5V, J2 pin 2</td></tr>
+</table>
+<p>A is the board the Flipper talks to directly, so A is the one that gets the USB-C cable. If the cable were on B instead, A would depend on B or on the Flipper, and a missing Flipper 5 V would drop the only board the Flipper can reach.</p>
+<h3>Why not plug that USB-C cable into the Flipper</h3>
+<p>Plugging the one USB-C cable into the Flipper&#x27;s own USB-C port does power pin 1. Flipper GPIO documentation says pin 1 can be supplied by the built-in battery or a USB cable, and that when the Flipper is connected to USB, pin 1 is supplied directly from USB. The same page says never to exceed 1.2 A on pin 1. Source: https://docs.flipper.net/zero/gpio-and-modules</p>
+<p>That does not make it a safe supply for all four boards.</p>
+<ul>
+<li>If the only USB-C cable is in the Flipper, none of the four boards has its own USB power. All four would have to come from pin 1.</li>
+<li>ESP32-S3 Wi-Fi transmit peak is about 340 mA. Two of those are about 680 mA.</li>
+<li>Heltec WiFi LoRa 32 V3 LoRa transmit typical is about 230 mA at 22 dBm, USB powered. Two of those are about 460 mA.</li>
+<li>All four together are about 1.14 A before extra board overhead. That is only about 60 mA under the 1.2 A pin limit, about 5 percent. That is not enough margin.</li>
+<li>Flipper tech specs list USB maximum charging current as 1 A. Source: https://docs.flipper.net/zero/development/hardware/tech-specs. The Flipper itself also draws current: up to about 30 mA in active mode with the backlight, and up to about 400 mA with an active transceiver. Source: https://docs.flipper.net/zero/basics/power. If the USB input is in the neighborhood of that 1 A charging figure, four boards at about 1.14 A plus the Flipper&#x27;s own draw do not fit.</li>
+<li>The power page also says consumption can reach 2 A with an active transceiver and a connected external module. That sentence describes a possible device load. It does not raise the 1.2 A limit on pin 1.</li>
+</ul>
+<p>So Flipper USB power can run the Flipper and can supply pin 1, but it cannot safely run all four boards. The one USB-C cable stays on ESP32-S3 A.</p>
+<h3>Why this split, and not the other splits</h3>
+<p>Feeding B and both LoRa boards from Flipper pin 1 would put about 340 + 460 = 800 mA on pin 1, plus overhead. That is under 1.2 A, with roughly 400 mA of margin before overhead. It can work, but it is the heavier Flipper load, and in this build the Flipper is on its battery, because the one USB cable is on A. On battery, pin 1 is supplied by the Flipper&#x27;s boost from the battery, and it is off until 5V on GPIO is turned on.</p>
+<p>Feeding the LoRa boards from the USB-powered ESP32&#x27;s 5V pin is worse. Lonely Binary says USB-C feeds the 5 V rail through a Schottky, so the 5V pin reads about 4.6 V while USB is connected. Source: https://learn.lonelybinary.com/boards/esp32-s3/powering-the-board. Heltec&#x27;s 5V pin minimum is 4.7 V, and that pin is specified for a supply of at least 500 mA. Source: Heltec WiFi LoRa 32 V3 description, table 3.2. About 4.6 V is below that 4.7 V minimum, so the LoRa boards should not be fed from A&#x27;s 5V pin.</p>
+<p>Feeding all three remaining boards from A&#x27;s 5V pin would also put about 800 mA extra through A&#x27;s Schottky, and the one USB cable would carry all four boards, about 1.14 A. That is worse than splitting the load.</p>
+<p>The chosen split is better for three reasons:</p>
+<ul>
+<li>The LoRa boards get Flipper pin 1, which is a 5 V output, not the 4.6 V rail behind A&#x27;s Schottky.</li>
+<li>Flipper pin 1 carries only the two LoRa boards, about 460 mA typical while both transmit, instead of about 800 mA.</li>
+<li>B can run from about 4.6 V. Its AMS1117-3.3 needs its input to stay above 3.3 V plus dropout. Lonely Binary says that dropout is around 0.6 V at idle and a little over 1 V near an amp. At a few hundred milliamps, 4.6 V is enough.</li>
+</ul>
+<h3>Current budget</h3>
+<table>
+<tr><th>Source</th><th>Load</th><th>Estimate</th><th>Limit</th><th>Margin</th></tr>
+<tr><td>USB-C on ESP32-S3 A</td><td>A plus B</td><td>about 680 mA at Wi-Fi transmit peaks, plus regulator and USB-serial overhead</td><td>Depends on the USB source. A charger rated 1 A or more is enough. A 500 mA port is tight.</td><td>About 300 mA on a 1 A source, before overhead</td></tr>
+<tr><td>Flipper pin 1, 5 V</td><td>LoRa A plus LoRa B</td><td>about 460 mA typical if both transmit at 22 dBm</td><td>1.2 A</td><td>About 740 mA</td></tr>
+<tr><td>Flipper pin 9, 3.3 V</td><td>none</td><td>0</td><td>1.2 A, and interrupted during firmware updates and microSD mounts</td><td>unused</td></tr>
+</table>
+<p>Heltec says the USB-C supply and the 5V pin should be able to supply at least 500 mA. That is a supply rating, not the typical draw. Even if each LoRa board is budgeted at 500 mA, two boards are 1.0 A, still under 1.2 A, with about 200 mA margin.</p>
+<h3>Battery versus USB on the Flipper</h3>
+<p>The one USB-C cable is on A, so the Flipper is normally on its battery.</p>
+<ul>
+<li>On battery, pin 1 is not enabled by default. Turn it on in Main Menu, GPIO, 5V on GPIO, ON. Until that is on, both LoRa boards stay off. A and B can still run from the USB cable on A.</li>
+<li>On battery, pin 1 is supplied from the battery through the Flipper, and the maximum load is still 1.2 A. The two LoRa boards at about 460 mA are inside that.</li>
+<li>If a USB cable is later plugged into the Flipper as well, that is a second USB cable, which this plan does not use. Pin 1 would then be supplied from that USB. Do not do that as part of this plan.</li>
+<li>Pin 9 stays unused. It is 3.3 V, it is interrupted during firmware updates and when the microSD card is mounted, and it is the wrong pin for a board that should be fed at its 5V pin. Never connect Flipper 5 V to a 3V3 pin.</li>
+</ul>
+<h3>Flashing</h3>
+<p>Programming over USB is separate from leaving a power cable plugged in.</p>
+<ul>
+<li>ESP32-S3 A can be flashed over the same USB-C cable that powers it.</li>
+<li>ESP32-S3 B and both LoRa boards still need USB only to flash. They do not need a USB cable left plugged in for power.</li>
+<li>Before flashing B or a LoRa board over USB, disconnect that board&#x27;s 5 V feed. Do not power a board from USB and from an external supply at the same time. Lonely Binary says a USB cable left plugged in while the 5V pin is fed is tolerated by the Schottky, unless the back solder pad is bridged, and that it is not a habit worth having. Heltec says that except when USB or the 5V pin is connected separately, a lithium battery can be connected to charge it, and in other cases only a single power supply can be connected.</li>
+<li>Do not connect a battery to a LoRa board for this build.</li>
+</ul>
+<h2>Signal wiring</h2>
+<p>Solder 22 AWG solid-core insulated wire point to point on the solder side. Wire by pin name.</p>
+<table>
+<tr><th>From</th><th>To</th><th>Status</th></tr>
+<tr><td>Flipper GND pins 8, 11, and 18</td><td>ESP32-S3 A GND and ESP32-S3 B GND</td><td>Unchanged</td></tr>
+<tr><td>Flipper TX, pin 13</td><td>ESP32-S3 A GPIO16, module left header pin 9</td><td>Unchanged</td></tr>
+<tr><td>ESP32-S3 A GPIO15, module left header pin 8</td><td>Flipper RX, pin 14</td><td>Unchanged</td></tr>
+<tr><td>ESP32-S3 A GPIO1, module right header pin 4</td><td>ESP32-S3 B GPIO18, module left header pin 11</td><td>Changed on A. A&#x27;s right header faces B.</td></tr>
+<tr><td>ESP32-S3 B GPIO17, module left header pin 10</td><td>ESP32-S3 A GPIO2, module right header pin 5</td><td>Changed on A. B stays GPIO17.</td></tr>
+<tr><td>ESP32-S3 A GPIO6, module left header pin 6</td><td>LoRa A GPIO5, J3 pin 16</td><td>Changed. GPIO6 is near the antenna end.</td></tr>
+<tr><td>LoRa A GPIO4, J3 pin 15</td><td>ESP32-S3 A GPIO7, module left header pin 7</td><td>Changed. GPIO7 is near the antenna end.</td></tr>
+<tr><td>ESP32-S3 B GPIO6, module left header pin 6</td><td>LoRa B GPIO5, J3 pin 16</td><td>Changed.</td></tr>
+<tr><td>LoRa B GPIO4, J3 pin 15</td><td>ESP32-S3 B GPIO7, module left header pin 7</td><td>Changed.</td></tr>
+<tr><td>Ground bus</td><td>LoRa A GND, J2 pin 1, and LoRa B GND, J3 pin 1</td><td>Unchanged</td></tr>
+<tr><td>Flipper pin 1, 5V</td><td>LoRa A 5V, J2 pin 2, and LoRa B 5V, J2 pin 2</td><td>New power wire</td></tr>
+<tr><td>ESP32-S3 A 5V, module left pin 21</td><td>ESP32-S3 B 5V, module left pin 21</td><td>New power wire</td></tr>
+<tr><td>Flipper pin 9, 3V3</td><td>Not connected</td><td>Unchanged</td></tr>
+</table>
+<p>GPIO6 and GPIO7 are free, and they are not ESP32-S3 strapping pins. The strapping pins are GPIO0, GPIO3, GPIO45, and GPIO46. GPIO1 and GPIO2 are also free on A, and they are not strapping pins. GPIO13, GPIO14, and A&#x27;s old GPIO17 and GPIO18 are now unused.</p>
+<p>Firmware must set ESP32 GPIO6 as UART TX and GPIO7 as UART RX for its LoRa board, and set LoRa GPIO5 as UART RX and GPIO4 as UART TX. Firmware on ESP32-S3 A must use GPIO16 as UART TX and GPIO15 as UART RX for the Flipper, and GPIO1 as TX and GPIO2 as RX for the link to ESP32-S3 B. ESP32-S3 B still uses GPIO17 as TX and GPIO18 as RX for the link to A.</p>
+<p>The logical tree is unchanged:</p>
+<ul>
+<li>The Flipper UART reaches only ESP32-S3 A.</li>
+<li>A has a UART pair to B.</li>
+<li>A has a UART pair to LoRa A.</li>
+<li>B has a UART pair to LoRa B.</li>
+</ul>
+<p>A message from the Flipper to LoRa B still goes Flipper to A, then to B, then to LoRa B. A direct wire from A to LoRa B would need a third UART on A. ESP32-S3 UART0 is the USB serial console, so that change is not clearly better. The four boards are not one daisy chain, and the wires do not forward by themselves. Forwarding is firmware.</p>
+<p>On the solder side, match wires by pin name. The solder-side drawing is drawn as if looking through the board from the component side, so left and right match the component-side layout. If you flip the board over to solder, left and right swap.</p>
+<p>Where two insulated wires cross on the solder-side drawing, they do not join. A colored dot is a solder joint. The red Flipper 5 V wire runs up the center gap and crosses the A-to-B wires and the A 5 V wire. Those crossings are insulated and are not joints.</p>
+<p>Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A&#x27;s unused GPIO17 and GPIO18, and LoRa 3V3, Ve, GPIO43, and GPIO44.</p>
+<h2>Build steps</h2>
+<ol>
+<li>Set the Flipper header spacing as before: plug the 8-pin and 10-pin right-angle headers into the Flipper, press the perfboard onto the free legs, check that pin 1 is on the left, and solder. Unplug before soldering anything else.</li>
+<li>Solder the four 22-pin female header strips for the ESP32-S3 boards, in the same positions. Seat the ESP32 boards turned 180°, USB-C toward the Flipper.</li>
+<li>Solder four 18-pin female header strips for the LoRa boards, above the ESP32 sockets. Check the row spacing against the LoRa board before soldering.</li>
+<li>If the LoRa boards arrive with unsoldered header pins, solder the included 2.54 mm pins onto them.</li>
+<li>Solder the signal, ground, and power wires on the solder side, matching pin names.</li>
+<li>Zip-tie the antenna mounts as before.</li>
+<li>Seat the four boards. Plug the perfboard into the Flipper. Connect all four antennas before powering a LoRa transmitter.</li>
+<li>Plug the one USB-C power cable into ESP32-S3 A, and bend it aside before it reaches the Flipper.</li>
+<li>If the Flipper is on battery, turn on 5V on GPIO so pin 1 powers the LoRa boards.</li>
+</ol>
+<h2>Checks before power-on</h2>
+<ul>
+<li>Continuity from Flipper GND pins 8, 11, and 18 to a GND pin on each ESP32-S3 and each LoRa board.</li>
+<li>Continuity on the Flipper UART wires, the A-to-B wires, and the four LoRa UART wires, and no continuity between neighboring pads.</li>
+<li>Continuity from ESP32-S3 A 5V to ESP32-S3 B 5V.</li>
+<li>Continuity from Flipper pin 1 to LoRa A 5V and LoRa B 5V.</li>
+<li>No continuity from Flipper pin 1 to any 3V3 pin, and no continuity from Flipper pin 9 to any board pin.</li>
+<li>No continuity from A 5V to Flipper pin 1. Those are separate supplies.</li>
+<li>Each ESP32 USB-C end faces the Flipper, and each ESP32 antenna end faces the LoRa board above it.</li>
+<li>Antennas are connected, and coax is clear of the USB plug on A.</li>
+</ul>
+<h2>Parts</h2>
+<p>No new part is required. The shopping list in devwork doc 7 already has the perfboard, female headers, 22 AWG wire, zip ties, and the LoRa set. A right-angle USB-C cable is easier at A&#x27;s downward USB-C port, but it is not required.</p>
+<h2>Drawings</h2>
+<ul>
+<li>schematic.png: electrical schematic, with the new power wires and the shorter UART pins</li>
+<li>layout-top.png: component-side placement, inverted ESP32 boards, power pins marked</li>
+<li>layout-solder.png: solder-side signal and power wires</li>
+<li>side-view.png: side view, one USB-C power cable on ESP32-S3 A</li>
+</ul>
+<img src="schematic.png" alt="schematic">
+<img src="layout-top.png" alt="component side">
+<img src="layout-solder.png" alt="solder side">
+<img src="side-view.png" alt="side view">
+</body></html>

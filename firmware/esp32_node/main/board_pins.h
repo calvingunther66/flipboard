@@ -1,0 +1,58 @@
+#pragma once
+#include "driver/uart.h"
+
+/*
+ * Exact pin mapping from flipper-esp32-lora-perfboard-plan.md wiring table:
+ *
+ * Flipper Zero <-> ESP32-S3 A:
+ *   Flipper TX (pin 13) -> ESP32-S3 A GPIO16 (RX)
+ *   Flipper RX (pin 14) <- ESP32-S3 A GPIO15 (TX)
+ *   (Note: an earlier prose paragraph in the plan inverted 15/16, but the
+ *    wiring table and physical Flipper pinout require A TX=15, A RX=16.)
+ *
+ * ESP32-S3 A <-> ESP32-S3 B:
+ *   A GPIO17 (TX) -> B GPIO18 (RX)
+ *   B GPIO17 (TX) -> A GPIO18 (RX)
+ *
+ * Each ESP32-S3 <-> LoRa32 V3 above it:
+ *   ESP32 GPIO13 (TX) -> LoRa GPIO5 (RX)
+ *   LoRa  GPIO4  (TX) -> ESP32 GPIO14 (RX)
+ */
+
+#define UART_BAUD_FLIPPER   115200
+#define UART_BAUD_INTER_ESP 230400
+
+#ifdef CONFIG_NODE_ROLE_A
+#define THIS_NODE_ID        NODE_ESP32_A
+#define PEER_NODE_ID        NODE_ESP32_B
+#define LOCAL_LORA_NODE_ID  NODE_LORA_A
+#define NODE_NAME_STR       "ESP32-S3-A"
+#define BLE_DEVICE_NAME     "FlipperLoRa-A"
+
+#define FLIPPER_UART_NUM    UART_NUM_1
+#define FLIPPER_TX_PIN      15
+#define FLIPPER_RX_PIN      16
+
+#define PEER_UART_NUM       UART_NUM_2
+#define PEER_TX_PIN         17
+#define PEER_RX_PIN         18
+
+/* UART0 is remapped from default GPIO43/44 to GPIO13/14; console uses USB-Serial-JTAG */
+#define LORA_UART_NUM       UART_NUM_0
+#define LORA_TX_PIN         13
+#define LORA_RX_PIN         14
+#else
+#define THIS_NODE_ID        NODE_ESP32_B
+#define PEER_NODE_ID        NODE_ESP32_A
+#define LOCAL_LORA_NODE_ID  NODE_LORA_B
+#define NODE_NAME_STR       "ESP32-S3-B"
+#define BLE_DEVICE_NAME     "FlipperLoRa-B"
+
+#define PEER_UART_NUM       UART_NUM_1
+#define PEER_TX_PIN         17
+#define PEER_RX_PIN         18
+
+#define LORA_UART_NUM       UART_NUM_2
+#define LORA_TX_PIN         13
+#define LORA_RX_PIN         14
+#endif

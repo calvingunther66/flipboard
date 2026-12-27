@@ -1,0 +1,22 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "proto_uart.c"
+        "lora_bridge.c"
+        "rf_survey.c"
+        "ble_usb_bridge.c"
+        "uart_ota.c"
+    INCLUDE_DIRS
+        "."
+        "../../common"
+    REQUIRES
+        driver
+        esp_wifi
+        esp_event
+        esp_netif
+        nvs_flash
+        bt
+        app_update
+        esp_timer
+        esp_system
+)

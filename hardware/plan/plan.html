@@ -1,0 +1,84 @@
+<html><head><meta charset='utf-8'><style>body{font-family:sans-serif;font-size:12pt} img{width:100%;margin:12px 0} table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:4px 8px}</style></head><body>
+<h1>Flipper Zero + two ESP32-S3 perfboard plan</h1>
+<p>Goal: solder the pictured 8-pin and 10-pin right-angle headers onto a larger perfboard so the assembly plugs straight into the Flipper Zero and does not use the Flipper protoboard. Two Lonely Binary ESP32-S3 boards sit on the perfboard, and both external antennas are mounted at the top.</p>
+<h2>Board</h2>
+<p>Use the 9 × 15 cm double-sided perfboard, Amazon B08WJBS4HK. Stand it upright on the Flipper: 90 mm wide and 150 mm tall. The holes are on a 2.54 mm grid. The board is 1.6 mm thick.</p>
+<p>Look at the component side with the Flipper edge at the bottom. Pin 1 (5V) is on the left, and pin 18 (GND) is on the right.</p>
+<h2>Placement</h2>
+<p>Distances are measured up from the bottom Flipper edge, and from the left edge.</p>
+<p>• Header row: about 5 mm up from the bottom.</p>
+<p>• 8-pin right-angle header: pins 1–8, starting about 15.8 mm from the left edge.</p>
+<p>• 10-pin right-angle header: pins 9–18.</p>
+<p>• Gap from pin 8 to pin 9: 17.78 mm center to center, set by the Flipper.</p>
+<p>• Both ESP32-S3 boards sit in female headers so they can be pulled off.</p>
+<p>• USB-C ends face up. Antenna ends face down.</p>
+<p>• ESP32 antenna ends: 24 mm up from the bottom.</p>
+<p>• ESP32-S3 A left edge: 7 mm from the left.</p>
+<p>• ESP32-S3 B left edge: 57.6 mm from the left.</p>
+<p>• Gap between the two ESP32 boards: about 25 mm.</p>
+<p>• SMA bulkheads: top corners, threaded barrel up.</p>
+<p>With the USB-C end up, the module&#x27;s left header, the 3V3 / GPIO15–18 row, is on the viewer&#x27;s right of each ESP32 footprint. The module&#x27;s right header, the GND / TX / RX row, is on the viewer&#x27;s left.</p>
+<h2>Antenna mounts</h2>
+<p>Each included Lonely Binary antenna cable ends in a panel-mount SMA bulkhead with a nut, not a plain SMA plug. The kit also includes the 2.4 GHz SMA antenna.</p>
+<p>Mount one bulkhead at each top corner, antenna pointing up. Zip-tie the bulkhead through the edge slots. The corner holes are 3 mm, which is too small for the bulkhead thread, so do not try to pass the thread through a corner hole.</p>
+<p>Run each coax from the U.FL connector at the bottom antenna end, up the outer edge, to the bulkhead. Keep the coax away from the USB plugs, which come in from above.</p>
+<h2>Wiring</h2>
+<p>Solder 22 AWG solid-core insulated wire point to point on the solder side. DuPont jumpers are not needed on the finished board. A 10 cm DuPont kit is only useful for a temporary test before soldering.</p>
+<table>
+<tr><th>From</th><th>To</th></tr>
+<tr><td>Flipper GND pins 8, 11, and 18</td><td>ESP32-S3 A GND and ESP32-S3 B GND</td></tr>
+<tr><td>Flipper TX, pin 13</td><td>ESP32-S3 A GPIO16, module left header pin 9</td></tr>
+<tr><td>ESP32-S3 A GPIO15, module left header pin 8</td><td>Flipper RX, pin 14</td></tr>
+<tr><td>ESP32-S3 A GPIO17, module left header pin 10</td><td>ESP32-S3 B GPIO18, module left header pin 11</td></tr>
+<tr><td>ESP32-S3 B GPIO17, module left header pin 10</td><td>ESP32-S3 A GPIO18, module left header pin 11</td></tr>
+<tr><td>Flipper 5V pin 1 and 3V3 pin 9</td><td>Not connected</td></tr>
+</table>
+<p>GPIO15 and GPIO16 are used for the Flipper link instead of the pins labeled TX and RX. Those labeled pins are the USB serial console, so wiring the Flipper there can clash with it. Firmware on ESP32-S3 A must use GPIO16 as UART TX and GPIO15 as UART RX for the Flipper, and GPIO17 as TX and GPIO18 as RX for the link to ESP32-S3 B.</p>
+<p>On the solder side, the board is flipped over, so left and right swap. Match wires by the printed pin numbers, not by which side looks left.</p>
+<p>Grey header pins are soldered for strength but not wired. White header pins are ground.</p>
+<p>Leave unconnected: Flipper pin 1 (5V), Flipper pin 9 (3V3), ESP32 3V3, 5V, TX, RX, and GPIO35, GPIO36, and GPIO37.</p>
+<h2>Power rules</h2>
+<p>1. Power each ESP32-S3 only from its own USB-C cable.</p>
+<p>2. Leave Flipper pin 1 (5V) and pin 9 (3V3) unconnected.</p>
+<p>3. Never connect Flipper 5V to an ESP32 3V3 pin.</p>
+<p>4. Do not power an ESP32 from USB and from an external 3.3 V supply at the same time.</p>
+<p>5. All signal wires are 3.3 V logic. Cross TX to RX.</p>
+<p>6. Ground must be shared, or the UART links will not work.</p>
+<h2>Build steps</h2>
+<p>1. Plug the 8-pin and 10-pin right-angle headers into the Flipper GPIO. The Flipper sets the 17.78 mm gap between pin 8 and pin 9.</p>
+<p>2. The free legs point out sideways because the finished board stands up.</p>
+<p>3. Hold the perfboard vertical and press it onto those free legs so they pass through one row of holes near the bottom edge.</p>
+<p>4. Check that pin 1 (5V) is on the left when you look at the component side with the Flipper edge at the bottom.</p>
+<p>5. Solder the header pins. Unplug the board from the Flipper before soldering anything else, so the Flipper is not heated.</p>
+<p>6. The official Flipper modules use a 1.0–1.2 mm PCB. This perfboard is 1.6 mm. Check that the short legs stick through far enough to solder. If a short leg barely shows, solder the tip and add a small fillet.</p>
+<p>7. Solder four 22-pin female header strips, cut from 1x40 strips, for the two ESP32 boards. Do not insert the ESP32 boards until the soldering is done.</p>
+<p>8. Solder the wires on the solder side. Strip about 3 mm, push the wire through the hole beside the socket or header pin, and solder the wire to that pad. Keep each wire flat. Do not bridge neighboring pads.</p>
+<p>9. Zip-tie the two SMA bulkheads at the top corners and route the coax up the outer edges.</p>
+<p>10. Let the joints cool. Seat the ESP32 boards in the female headers. Plug the perfboard into the Flipper.</p>
+<h2>Checks before power-on</h2>
+<p>• Continuity from Flipper GND pins 8, 11, and 18 to a GND pin on each ESP32.</p>
+<p>• Continuity on the four UART wires in the table, and no continuity between neighboring pads.</p>
+<p>• No continuity from Flipper pin 1 or pin 9 to any ESP32 pin.</p>
+<p>• Pin 1 is 5V on the left of the component side.</p>
+<p>• Antennas are screwed onto the bulkheads, and the coax is clear of the USB plugs.</p>
+<h2>Parts</h2>
+<table>
+<tr><th>Part</th><th>Why</th><th>Link</th></tr>
+<tr><td>9 × 15 cm double-sided perfboard, 5-pack</td><td>Carrier board</td><td>https://www.amazon.com/dp/B08WJBS4HK</td></tr>
+<tr><td>HiLetgo 1x40 female header strips, 10 pcs</td><td>Four 22-pin sockets for the ESP32 boards</td><td>https://www.amazon.com/dp/B00VVI1L1W</td></tr>
+<tr><td>TUOFENG 22 AWG solid wire, 6 colors</td><td>Point-to-point wiring</td><td>https://www.amazon.com/dp/B07TX6BX47</td></tr>
+<tr><td>63-37 rosin-core solder, 0.8 mm, 50 g</td><td>Only if solder is not already on hand</td><td>https://www.amazon.com/dp/B075WB98FJ</td></tr>
+<tr><td>uxcell 60 mm zip ties</td><td>Hold the SMA bulkheads and coax</td><td>https://www.amazon.com/dp/B083FTYJ4G</td></tr>
+<tr><td>Optional ELEGOO 10 cm DuPont jumpers</td><td>Temporary test only</td><td>https://www.amazon.com/dp/B0H6F9SSWQ</td></tr>
+</table>
+<p>The right-angle headers are the ones already pictured. The antennas and SMA pigtails came with the ESP32 boards. Nothing in this plan was purchased.</p>
+<h2>Drawings</h2>
+<p>• schematic.png: electrical schematic</p>
+<p>• layout-top.png: component-side placement and antenna mounts</p>
+<p>• layout-solder.png: solder-side wire paths</p>
+<p>• side-view.png: side view on the Flipper, with the antenna mount and header-spacing steps</p>
+<h2>Electrical schematic</h2><img src='schematic.png'>
+<h2>Component-side layout</h2><img src='layout-top.png'>
+<h2>Solder-side wiring</h2><img src='layout-solder.png'>
+<h2>Side view and antenna mount</h2><img src='side-view.png'>
+</body></html>

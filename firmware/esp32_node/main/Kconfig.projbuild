@@ -1,0 +1,23 @@
+menu "Flipper LoRa Board Node Configuration"
+
+choice NODE_ROLE
+    prompt "ESP32-S3 Board Role"
+    default NODE_ROLE_A
+
+config NODE_ROLE_A
+    bool "ESP32-S3 A (Primary: Flipper + Link-to-B + LoRa A)"
+
+config NODE_ROLE_B
+    bool "ESP32-S3 B (Secondary: Link-to-A + LoRa B)"
+
+endchoice
+
+config DEFAULT_LORA_MODE
+    int "Default LoRa mode (1=Meshtastic Text, 2=Meshtastic Proto, 3=MeshCore, 4=LoRaWAN AT)"
+    default 1
+
+config DEFAULT_LORA_BAUD
+    int "Default LoRa UART baud rate"
+    default 38400
+
+endmenu
