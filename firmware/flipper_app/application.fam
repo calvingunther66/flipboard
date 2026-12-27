@@ -1,0 +1,10 @@
+App(
+    appid="lora_rf_suite",
+    name="LoRa & RF Suite",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="lora_rf_suite_app",
+    stack_size=4 * 1024,
+    fap_category="GPIO",
+    fap_version="1.0",
+    fap_description="Dual ESP32-S3 passive 2.4GHz survey, multi-protocol LoRa texting, and UART OTA flasher",
+)

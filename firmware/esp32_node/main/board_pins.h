@@ -10,13 +10,13 @@
  *   (Note: an earlier prose paragraph in the plan inverted 15/16, but the
  *    wiring table and physical Flipper pinout require A TX=15, A RX=16.)
  *
- * ESP32-S3 A <-> ESP32-S3 B:
- *   A GPIO17 (TX) -> B GPIO18 (RX)
- *   B GPIO17 (TX) -> A GPIO18 (RX)
+ * ESP32-S3 A <-> ESP32-S3 B (power-revision wiring):
+ *   A GPIO1 (TX) -> B GPIO18 (RX)
+ *   B GPIO17 (TX) -> A GPIO2 (RX)
  *
  * Each ESP32-S3 <-> LoRa32 V3 above it:
- *   ESP32 GPIO13 (TX) -> LoRa GPIO5 (RX)
- *   LoRa  GPIO4  (TX) -> ESP32 GPIO14 (RX)
+ *   ESP32 GPIO6 (TX) -> LoRa GPIO5 (RX)
+ *   LoRa  GPIO4  (TX) -> ESP32 GPIO7 (RX)
  */
 
 #define UART_BAUD_FLIPPER   115200
@@ -34,13 +34,13 @@
 #define FLIPPER_RX_PIN      16
 
 #define PEER_UART_NUM       UART_NUM_2
-#define PEER_TX_PIN         17
-#define PEER_RX_PIN         18
+#define PEER_TX_PIN         1
+#define PEER_RX_PIN         2
 
-/* UART0 is remapped from default GPIO43/44 to GPIO13/14; console uses USB-Serial-JTAG */
+/* UART0 is remapped from default GPIO43/44 to GPIO6/7; console uses USB-Serial-JTAG */
 #define LORA_UART_NUM       UART_NUM_0
-#define LORA_TX_PIN         13
-#define LORA_RX_PIN         14
+#define LORA_TX_PIN         6
+#define LORA_RX_PIN         7
 #else
 #define THIS_NODE_ID        NODE_ESP32_B
 #define PEER_NODE_ID        NODE_ESP32_A
@@ -53,6 +53,6 @@
 #define PEER_RX_PIN         18
 
 #define LORA_UART_NUM       UART_NUM_2
-#define LORA_TX_PIN         13
-#define LORA_RX_PIN         14
+#define LORA_TX_PIN         6
+#define LORA_RX_PIN         7
 #endif

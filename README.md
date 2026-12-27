@@ -16,4 +16,20 @@ Earlier revisions are kept for reference:
 
 ## Firmware
 
-`firmware/` is in progress. It will hold the Flipper app and the ESP32-S3 firmware. The pin map currently in `firmware/esp32_node/main/board_pins.h` still uses the earlier UART pins (A-to-B on GPIO17/18, LoRa on GPIO13/14). The current wiring plan uses A GPIO1/2 for the A-to-B link and GPIO6/7 for each LoRa UART, so the firmware still needs to be updated to match.
+`firmware/` holds the Flipper app and the ESP32-S3 firmware. See `firmware/DESIGN.md`.
+
+Pin map used by the firmware, matching `hardware/plan-lora-power/`:
+
+- Flipper TX pin 13 to ESP32-S3 A GPIO16, and A GPIO15 to Flipper RX pin 14
+- A GPIO1 TX to B GPIO18, and B GPIO17 TX to A GPIO2
+- Each ESP32 GPIO6 TX to its LoRa board GPIO5, and LoRa GPIO4 to ESP32 GPIO7
+
+The 2.4 GHz firmware is passive Wi-Fi and Bluetooth scanning only.
+
+Built images are in `firmware/artifacts/`:
+
+- `lora_rf_suite.fap`: copy to `SD:/apps/GPIO/lora_rf_suite.fap`
+- `esp32_a_merged.bin` and `esp32_b_merged.bin`: first flash over USB-C at offset `0x0`
+- `esp32_a.bin` and `esp32_b.bin`: later updates from the Flipper app over UART, after that first USB flash
+
+The Flipper cannot flash a blank ESP32-S3, and it cannot flash the LoRa boards, because reset, boot, and the ROM serial pins are not wired to it.
