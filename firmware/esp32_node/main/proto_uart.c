@@ -41,7 +41,7 @@ esp_err_t proto_uart_send(const proto_frame_t* frame) {
 #ifdef CONFIG_NODE_ROLE_A
     if (frame->dst == NODE_FLIPPER) {
         return write_frame_to_port(FLIPPER_UART_NUM, frame);
-    } else if (frame->dst == NODE_ESP32_B || frame->dst == NODE_LORA_B) {
+    } else if (frame->dst == NODE_ESP32_B) {
         return write_frame_to_port(PEER_UART_NUM, frame);
     } else if (frame->dst == NODE_ALL) {
         write_frame_to_port(FLIPPER_UART_NUM, frame);
@@ -49,9 +49,9 @@ esp_err_t proto_uart_send(const proto_frame_t* frame) {
     }
     return ESP_OK;
 #else
-    /* On ESP32-S3 B, everything bound for Flipper, A, or LoRa A goes to A */
+    /* On ESP32-S3 B, everything bound for Flipper, A, or the LoRa board goes to A */
     if (frame->dst == NODE_FLIPPER || frame->dst == NODE_ESP32_A ||
-        frame->dst == NODE_LORA_A || frame->dst == NODE_ALL) {
+        frame->dst == NODE_LORA_A || frame->dst == NODE_LORA_B || frame->dst == NODE_ALL) {
         return write_frame_to_port(PEER_UART_NUM, frame);
     }
     return ESP_OK;
@@ -81,10 +81,14 @@ esp_err_t proto_uart_send_log(const char* text) {
 }
 
 static void dispatch_rx_frame(uart_port_t rx_port, const proto_frame_t* f) {
-    bool for_me = (f->dst == THIS_NODE_ID || f->dst == LOCAL_LORA_NODE_ID || f->dst == NODE_ALL);
+    bool for_me = (f->dst == THIS_NODE_ID || f->dst == NODE_ALL);
+#ifdef CONFIG_NODE_ROLE_A
+    /* The only LoRa board is wired to A. Old NODE_LORA_B frames are delivered here too. */
+    if (f->dst == NODE_LORA_A || f->dst == NODE_LORA_B) for_me = true;
+#endif
 #ifdef CONFIG_NODE_ROLE_A
     /* Forward between Flipper and B as needed */
-    if (rx_port == FLIPPER_UART_NUM && (f->dst == NODE_ESP32_B || f->dst == NODE_LORA_B || f->dst == NODE_ALL)) {
+    if (rx_port == FLIPPER_UART_NUM && (f->dst == NODE_ESP32_B || f->dst == NODE_ALL)) {
         write_frame_to_port(PEER_UART_NUM, f);
     } else if (rx_port == PEER_UART_NUM && (f->dst == NODE_FLIPPER || f->dst == NODE_ALL)) {
         write_frame_to_port(FLIPPER_UART_NUM, f);

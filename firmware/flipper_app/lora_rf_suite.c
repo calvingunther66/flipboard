@@ -36,7 +36,6 @@ typedef enum {
     MenuScanDual,
     MenuScanStop,
     MenuSendLoraA,
-    MenuSendLoraB,
     MenuLoraModes,
     MenuLiveLog,
     MenuFlashA,
@@ -49,10 +48,6 @@ typedef enum {
     ModeA_MeshProto,
     ModeA_MeshCore,
     ModeA_LoRaWAN,
-    ModeB_MeshText,
-    ModeB_MeshProto,
-    ModeB_MeshCore,
-    ModeB_LoRaWAN,
 } ModeMenuItem;
 
 typedef struct {
@@ -308,8 +303,7 @@ static void text_input_done_cb(void* ctx) {
         app_uart_send(app, app->lora_tx_target, CMD_LORA_SEND_TEXT,
                       app->input_buf, (uint16_t)strlen(app->input_buf));
         char msg[200];
-        snprintf(msg, sizeof(msg), "[TX LoRa-%c] %s",
-                 (app->lora_tx_target == NODE_LORA_A) ? 'A' : 'B', app->input_buf);
+        snprintf(msg, sizeof(msg), "[TX LoRa] %s", app->input_buf);
         app_log_append(app, msg);
     }
     view_dispatcher_switch_to_view(app->view_dispatcher, ViewLogBox);
@@ -317,13 +311,13 @@ static void text_input_done_cb(void* ctx) {
 
 static void mode_menu_cb(void* ctx, uint32_t index) {
     LoraSuiteApp* app = (LoraSuiteApp*)ctx;
-    uint8_t dst = (index < ModeB_MeshText) ? NODE_LORA_A : NODE_LORA_B;
+    uint8_t dst = NODE_LORA_A;
     uint8_t mode = LORA_MODE_MESHTASTIC_TEXT;
     switch (index) {
-    case ModeA_MeshText:  case ModeB_MeshText:  mode = LORA_MODE_MESHTASTIC_TEXT;  break;
-    case ModeA_MeshProto: case ModeB_MeshProto: mode = LORA_MODE_MESHTASTIC_PROTO; break;
-    case ModeA_MeshCore:  case ModeB_MeshCore:  mode = LORA_MODE_MESHCORE;         break;
-    case ModeA_LoRaWAN:   case ModeB_LoRaWAN:   mode = LORA_MODE_LORAWAN_AT;       break;
+    case ModeA_MeshText:  mode = LORA_MODE_MESHTASTIC_TEXT;  break;
+    case ModeA_MeshProto: mode = LORA_MODE_MESHTASTIC_PROTO; break;
+    case ModeA_MeshCore:  mode = LORA_MODE_MESHCORE;         break;
+    case ModeA_LoRaWAN:   mode = LORA_MODE_LORAWAN_AT;       break;
     default: break;
     }
     uint8_t payload[5] = { mode, 0, 0, 0, 0 }; /* baud=0 selects protocol default */
@@ -369,13 +363,7 @@ static void main_menu_cb(void* ctx, uint32_t index) {
     case MenuSendLoraA:
         app->lora_tx_target = NODE_LORA_A;
         app->input_buf[0] = '\0';
-        text_input_set_header_text(app->text_input, "Send via LoRa A:");
-        view_dispatcher_switch_to_view(app->view_dispatcher, ViewTextInput);
-        break;
-    case MenuSendLoraB:
-        app->lora_tx_target = NODE_LORA_B;
-        app->input_buf[0] = '\0';
-        text_input_set_header_text(app->text_input, "Send via LoRa B:");
+        text_input_set_header_text(app->text_input, "Send via LoRa:");
         view_dispatcher_switch_to_view(app->view_dispatcher, ViewTextInput);
         break;
     case MenuLoraModes:
@@ -434,8 +422,7 @@ int32_t lora_rf_suite_app(void* p) {
     submenu_add_item(app->main_menu, "Survey: BLE (Passive)",  MenuScanBle,   main_menu_cb, app);
     submenu_add_item(app->main_menu, "Survey: Dual Wi-Fi+BLE", MenuScanDual,  main_menu_cb, app);
     submenu_add_item(app->main_menu, "Survey: Stop",           MenuScanStop,  main_menu_cb, app);
-    submenu_add_item(app->main_menu, "Text via LoRa A",        MenuSendLoraA, main_menu_cb, app);
-    submenu_add_item(app->main_menu, "Text via LoRa B",        MenuSendLoraB, main_menu_cb, app);
+    submenu_add_item(app->main_menu, "Text via LoRa",          MenuSendLoraA, main_menu_cb, app);
     submenu_add_item(app->main_menu, "LoRa Firmware Mode",     MenuLoraModes, main_menu_cb, app);
     submenu_add_item(app->main_menu, "Live Inbox / Log",       MenuLiveLog,   main_menu_cb, app);
     submenu_add_item(app->main_menu, "Flash ESP32-S3 A (OTA)", MenuFlashA,    main_menu_cb, app);
@@ -446,14 +433,10 @@ int32_t lora_rf_suite_app(void* p) {
 
     app->mode_menu = submenu_alloc();
     submenu_set_header(app->mode_menu, "LoRa Firmware Mode");
-    submenu_add_item(app->mode_menu, "LoRa A: Meshtastic Text",  ModeA_MeshText,  mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa A: Meshtastic Proto", ModeA_MeshProto, mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa A: MeshCore",         ModeA_MeshCore,  mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa A: LoRaWAN AT",       ModeA_LoRaWAN,   mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa B: Meshtastic Text",  ModeB_MeshText,  mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa B: Meshtastic Proto", ModeB_MeshProto, mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa B: MeshCore",         ModeB_MeshCore,  mode_menu_cb, app);
-    submenu_add_item(app->mode_menu, "LoRa B: LoRaWAN AT",       ModeB_LoRaWAN,   mode_menu_cb, app);
+    submenu_add_item(app->mode_menu, "Meshtastic Text",  ModeA_MeshText,  mode_menu_cb, app);
+    submenu_add_item(app->mode_menu, "Meshtastic Proto", ModeA_MeshProto, mode_menu_cb, app);
+    submenu_add_item(app->mode_menu, "MeshCore",         ModeA_MeshCore,  mode_menu_cb, app);
+    submenu_add_item(app->mode_menu, "LoRaWAN AT",       ModeA_LoRaWAN,   mode_menu_cb, app);
     view_set_previous_callback(submenu_get_view(app->mode_menu), nav_to_main_cb);
     view_dispatcher_add_view(app->view_dispatcher, ViewLoraModeMenu, submenu_get_view(app->mode_menu));
 

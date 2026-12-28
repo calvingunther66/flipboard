@@ -1,4 +1,4 @@
-# Flipper Zero + Dual ESP32-S3 + Dual LoRa32 V3 Firmware Design
+# Flipper Zero + Dual ESP32-S3 + One LoRa32 V3 Firmware Design
 
 **Version:** 1.0.0  
 **Date:** December 26, 2026  
@@ -6,28 +6,30 @@
 
 ## 1. System Architecture & Message Flow
 
-The perfboard carries two 2.4 GHz **Lonely Binary ESP32-S3 N16R8** boards (A and B) and two 915 MHz **DIYmall/Heltec-style LoRa32 V3** boards (LoRa A and LoRa B). Because the Flipper Zero UART reaches only **ESP32-S3 A**, A acts as the primary router while running the same unified codebase as B (compiled with `CONFIG_NODE_ROLE_A` vs `CONFIG_NODE_ROLE_B`).
+The perfboard carries two 2.4 GHz **Lonely Binary ESP32-S3 N16R8** boards (A and B) and one 915 MHz **DIYmall/Heltec-style LoRa32 V3** board, wired to ESP32-S3 A. The wiring plan is `hardware/plan-lora-single/`. Because the Flipper Zero UART reaches only **ESP32-S3 A**, A acts as the primary router while running the same unified codebase as B (compiled with `CONFIG_NODE_ROLE_A` vs `CONFIG_NODE_ROLE_B`).
 
 ```
 [Phone / Computer]
    │  (BLE Nordic UART Service "FlipperLoRa-A" or Native USB-C Serial/JTAG)
    ▼
-[Flipper Zero (.fap)] ◄── UART1 115200 ──► [ESP32-S3 A] ◄── UART0 (GPIO6/7) ──► [LoRa32 V3 A]
+[Flipper Zero (.fap)] ◄── UART1 115200 ──► [ESP32-S3 A] ◄── UART0 (GPIO6/7) ──► [LoRa32 V3]
                                                 │
                                         UART2 230400 (A GPIO1/2, B GPIO17/18)
                                                 │
                                                 ▼
-                                          [ESP32-S3 B] ◄── UART2 (GPIO6/7) ──► [LoRa32 V3 B]
+                                          [ESP32-S3 B]   (GPIO6/7 not wired, no LoRa UART)
 ```
 
 All links between Flipper Zero, ESP32-S3 A, and ESP32-S3 B use a shared binary framed protocol (`common/protocol.h`):
 - Frame layout: `[0xAA][0x55][dst][src][cmd][seq][len_lo][len_hi][payload...][crc16_lo][crc16_hi]`
 - Node IDs: `NODE_FLIPPER (0x00)`, `NODE_ESP32_A (0x01)`, `NODE_ESP32_B (0x02)`, `NODE_LORA_A (0x03)`, `NODE_LORA_B (0x04)`, `NODE_ALL (0xFF)`.
-- ESP32-S3 A transparently routes frames addressed to `NODE_ESP32_B` / `NODE_LORA_B` over UART2, and routes replies from B back to `NODE_FLIPPER`.
+- ESP32-S3 A transparently routes frames addressed to `NODE_ESP32_B` over UART2, and routes replies from B back to `NODE_FLIPPER`.
+- The LoRa32 V3 is a serial device on A's GPIO6/GPIO7, not a framed protocol node. A treats frames addressed to `NODE_LORA_A`, and frames addressed to the old `NODE_LORA_B` ID, as its own and passes their payload to that LoRa board. A does not forward `NODE_LORA_B` to B. B forwards frames addressed to `NODE_LORA_A` or `NODE_LORA_B` to A.
+- Received LoRa text is sent by A to the Flipper and to ESP32-S3 B, so a phone or computer connected to either ESP32-S3 sees it.
 
 ## 2. Pin Mapping
 
-Matches the wiring table in `hardware/plan-lora-power/flipper-esp32-lora-perfboard-plan.md`:
+Matches the wiring table in `hardware/plan-lora-single/flipper-esp32-lora-perfboard-plan.md`:
 
 | Link | Source Pin | Destination Pin | ESP32-S3 Peripheral | Baud |
 |---|---|---|---|---|
@@ -35,17 +37,17 @@ Matches the wiring table in `hardware/plan-lora-power/flipper-esp32-lora-perfboa
 | ESP32-S3 A -> Flipper | A GPIO15 (TX) | Flipper RX (pin 14) | A `UART_NUM_1` | 115200 |
 | ESP32-S3 A -> ESP32-S3 B | A GPIO1 (TX) | B GPIO18 (RX) | A `UART_NUM_2` / B `UART_NUM_1` | 230400 |
 | ESP32-S3 B -> ESP32-S3 A | B GPIO17 (TX) | A GPIO2 (RX) | B `UART_NUM_1` / A `UART_NUM_2` | 230400 |
-| ESP32-S3 A <-> LoRa A | A GPIO6 (TX) / GPIO7 (RX) | LoRa A GPIO5 (RX) / GPIO4 (TX) | A `UART_NUM_0` (remapped) | Mode-dependent |
-| ESP32-S3 B <-> LoRa B | B GPIO6 (TX) / GPIO7 (RX) | LoRa B GPIO5 (RX) / GPIO4 (TX) | B `UART_NUM_2` | Mode-dependent |
+| ESP32-S3 A <-> the one LoRa32 V3 | A GPIO6 (TX) / GPIO7 (RX) | LoRa GPIO5 (RX) / GPIO4 (TX) | A `UART_NUM_0` (remapped) | Mode-dependent |
+| ESP32-S3 B LoRa UART | Not wired | B GPIO6 / GPIO7 unused | B does not start `UART_NUM_2` for LoRa | — |
 | USB-C Console & CLI | Native USB D-/D+ (GPIO19/20) | Host PC | `USB_SERIAL_JTAG` | Native USB |
 
 **Important wiring-note catch:** An earlier prose paragraph in `flipper-esp32-lora-perfboard-plan.md` mistakenly said *"use GPIO16 as UART TX and GPIO15 as UART RX"*, which contradicted its own wiring table (`Flipper TX pin 13 -> A GPIO16`, `A GPIO15 -> Flipper RX pin 14`). The firmware follows the physical wiring table (**A TX = GPIO15, A RX = GPIO16**).
 
-Because ESP32-S3 has 3 hardware UARTs and A needs all 3, console logging and the USB-C text CLI are routed to ESP32-S3's native `USB_SERIAL_JTAG` (GPIO19/20), freeing `UART_NUM_0` to be remapped from GPIO43/44 to GPIO6/7 for LoRa A.
+Because ESP32-S3 has 3 hardware UARTs and A needs all 3, console logging and the USB-C text CLI are routed to ESP32-S3's native `USB_SERIAL_JTAG` (GPIO19/20), freeing `UART_NUM_0` to be remapped from GPIO43/44 to GPIO6/7 for the LoRa board.
 
 ## 3. Multi-Protocol LoRa Firmware Support
 
-Each LoRa32 V3 board runs **one stock firmware at a time** (Meshtastic, MeshCore, or LoRaWAN). Rather than rewriting those radio stacks, `lora_bridge.c` speaks each stock firmware's serial interface over GPIO4/GPIO5 and can be switched live from the Flipper app or BLE/USB CLI (`/mode ...`):
+The LoRa32 V3 board runs **one stock firmware at a time** (Meshtastic, MeshCore, or LoRaWAN). Rather than rewriting those radio stacks, `lora_bridge.c` speaks each stock firmware's serial interface over GPIO4/GPIO5 and can be switched live from the Flipper app or BLE/USB CLI (`/mode ...`):
 
 | Mode | Stock Firmware & Serial Protocol | Default Baud | What Works | Limitations / LoRa-Side Setup |
 |---|---|---|---|---|
@@ -64,8 +66,9 @@ Both ESP32-S3 A and ESP32-S3 B expose:
 2. **Native USB-C Serial/JTAG CLI**:
    - Plug into the ESP32-S3's native **USB** port (GPIO19/20) and open a serial terminal (115200).
 3. **Interactive Commands** (same over BLE and USB):
-   - Bare text (anything not starting with `/`) or `/send <message>` -> sends via active LoRa target (A or B, routed over UART2 if targeting the peer board)
-   - `/lora a` | `/lora b` -> select active LoRa board
+   - Bare text (anything not starting with `/`) or `/send <message>` -> sends via the one LoRa board. On A this goes straight to the LoRa UART; on B it is forwarded to A, and A sends it to the LoRa board.
+   - `/lora ...` -> replies that this board has one LoRa node, wired to ESP32-S3 A. The old `/lora a|b` selector is removed.
+   - `/mode ...` from B is forwarded to A the same way.
    - `/mode meshtastic|proto|meshcore|lorawan` -> switch LoRa bridge protocol
    - `/scan wifi|ble|dual|stop` -> start/stop passive 2.4 GHz survey on both boards
    - `/status` | `/help` -> status summary or command list
@@ -84,7 +87,7 @@ Both ESP32-S3 A and ESP32-S3 B expose:
 - The perfboard only connects **Flipper TX/RX (pins 13/14) -> ESP32-S3 A GPIO16/GPIO15** and GND.
 - **EN (reset)**, **GPIO0 (BOOT)**, and **UART0 (GPIO43/44)** are **not wired** to the Flipper.
 - ESP32-S3's built-in ROM serial bootloader only listens on **UART0 (GPIO43/44)** or **USB (GPIO19/20)** and requires EN/GPIO0 toggling to enter download mode.
-- Therefore, **the Flipper CANNOT flash a blank/factory ESP32-S3 over the current UART**, and **cannot flash stock Meshtastic/MeshCore/LoRaWAN firmware onto LoRa A or LoRa B over GPIO4/5**.
+- Therefore, **the Flipper CANNOT flash a blank/factory ESP32-S3 over the current UART**, and **cannot flash stock Meshtastic/MeshCore/LoRaWAN firmware onto the LoRa32 V3 over GPIO4/5**.
 
 ### What the Flipper App CAN and DOES flash over the existing UART:
 - Both `esp32_a` and `esp32_b` use a **16 MB dual-OTA partition table** (`ota_0` 5 MB + `ota_1` 5 MB + `otadata` + automatic rollback enabled).

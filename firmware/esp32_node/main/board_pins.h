@@ -14,9 +14,10 @@
  *   A GPIO1 (TX) -> B GPIO18 (RX)
  *   B GPIO17 (TX) -> A GPIO2 (RX)
  *
- * Each ESP32-S3 <-> LoRa32 V3 above it:
- *   ESP32 GPIO6 (TX) -> LoRa GPIO5 (RX)
- *   LoRa  GPIO4  (TX) -> ESP32 GPIO7 (RX)
+ * The one LoRa32 V3 <-> ESP32-S3 A:
+ *   A GPIO6 (TX) -> LoRa GPIO5 (RX)
+ *   LoRa GPIO4 (TX) -> A GPIO7 (RX)
+ * ESP32-S3 B GPIO6 and GPIO7 are not wired to a LoRa board.
  */
 
 #define UART_BAUD_FLIPPER   115200
@@ -26,6 +27,7 @@
 #define THIS_NODE_ID        NODE_ESP32_A
 #define PEER_NODE_ID        NODE_ESP32_B
 #define LOCAL_LORA_NODE_ID  NODE_LORA_A
+#define HAS_LOCAL_LORA      1
 #define NODE_NAME_STR       "ESP32-S3-A"
 #define BLE_DEVICE_NAME     "FlipperLoRa-A"
 
@@ -45,6 +47,7 @@
 #define THIS_NODE_ID        NODE_ESP32_B
 #define PEER_NODE_ID        NODE_ESP32_A
 #define LOCAL_LORA_NODE_ID  NODE_LORA_B
+#define HAS_LOCAL_LORA      0
 #define NODE_NAME_STR       "ESP32-S3-B"
 #define BLE_DEVICE_NAME     "FlipperLoRa-B"
 

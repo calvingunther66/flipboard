@@ -14,19 +14,14 @@
 #include <stdlib.h>
 
 static const char* TAG = "main";
-static uint8_t s_active_lora_target = LOCAL_LORA_NODE_ID;
 
 static void on_lora_rx_text(const char* text) {
     char tagged[280];
-    snprintf(tagged, sizeof(tagged), "[LoRa-%c] %s",
-#ifdef CONFIG_NODE_ROLE_A
-             'A',
-#else
-             'B',
-#endif
-             text);
+    snprintf(tagged, sizeof(tagged), "[LoRa] %s", text);
     /* Forward to Flipper Zero and to connected BLE/USB phone or computer */
     proto_uart_send_simple(NODE_FLIPPER, CMD_LORA_RECV_TEXT, 0, tagged, (uint16_t)strlen(tagged));
+    /* Also show received LoRa text on a phone or computer connected to ESP32-S3 B */
+    proto_uart_send_simple(NODE_ESP32_B, CMD_LORA_RECV_TEXT, 0, tagged, (uint16_t)strlen(tagged));
     ble_usb_bridge_send_text(tagged);
 }
 
@@ -46,35 +41,31 @@ static void on_client_line(const char* line) {
 
     /* Slash commands over BLE NUS or USB-C CLI; bare text sends via active LoRa */
     if (strncmp(line, "/help", 5) == 0) {
-        ble_usb_bridge_send_text("Commands: /send <txt>, /lora a|b, /mode meshtastic|proto|meshcore|lorawan, /scan wifi|ble|dual|stop, /status");
+        ble_usb_bridge_send_text("Commands: /send <txt>, /mode meshtastic|proto|meshcore|lorawan, /scan wifi|ble|dual|stop, /status");
     } else if (strncmp(line, "/status", 7) == 0) {
         char st[160];
         snprintf(st, sizeof(st), "%s fw=%s lora=%s(%lu) target=%s scan=%d ble=%d",
                  NODE_NAME_STR, FW_VERSION_STR,
                  lora_bridge_mode_name(lora_bridge_get_mode()),
                  (unsigned long)lora_bridge_get_baud(),
-                 (s_active_lora_target == NODE_LORA_A) ? "A" : "B",
+                 "one",
                  (int)rf_survey_get_mode(),
                  ble_usb_bridge_ble_connected() ? 1 : 0);
         ble_usb_bridge_send_text(st);
-    } else if (strncmp(line, "/lora a", 7) == 0) {
-        s_active_lora_target = NODE_LORA_A;
-        ble_usb_bridge_send_text("Active LoRa target: A");
-    } else if (strncmp(line, "/lora b", 7) == 0) {
-        s_active_lora_target = NODE_LORA_B;
-        ble_usb_bridge_send_text("Active LoRa target: B");
+    } else if (strncmp(line, "/lora", 5) == 0) {
+        ble_usb_bridge_send_text("This board has one LoRa node, wired to ESP32-S3 A");
     } else if (strncmp(line, "/mode ", 6) == 0) {
         const char* m = line + 6;
         lora_mode_t lm = LORA_MODE_MESHTASTIC_TEXT;
         if (strncmp(m, "proto", 5) == 0) lm = LORA_MODE_MESHTASTIC_PROTO;
         else if (strncmp(m, "meshcore", 8) == 0) lm = LORA_MODE_MESHCORE;
         else if (strncmp(m, "lorawan", 7) == 0) lm = LORA_MODE_LORAWAN_AT;
-        if (s_active_lora_target == LOCAL_LORA_NODE_ID) {
-            lora_bridge_set_mode(lm, 0);
-        } else {
-            uint8_t p[5] = { (uint8_t)lm, 0, 0, 0, 0 };
-            proto_uart_send_simple(s_active_lora_target, CMD_LORA_SET_MODE, 0, p, sizeof(p));
-        }
+#ifdef CONFIG_NODE_ROLE_A
+        lora_bridge_set_mode(lm, 0);
+#else
+        uint8_t p[5] = { (uint8_t)lm, 0, 0, 0, 0 };
+        proto_uart_send_simple(NODE_LORA_A, CMD_LORA_SET_MODE, 0, p, sizeof(p));
+#endif
         ble_usb_bridge_send_text("LoRa mode updated");
     } else if (strncmp(line, "/scan ", 6) == 0) {
         const char* s = line + 6;
@@ -92,13 +83,13 @@ static void on_client_line(const char* line) {
         }
     } else {
         const char* msg = (strncmp(line, "/send ", 6) == 0) ? (line + 6) : line;
-        if (s_active_lora_target == LOCAL_LORA_NODE_ID) {
-            lora_bridge_send_text(msg);
-        } else {
-            proto_uart_send_simple(s_active_lora_target, CMD_LORA_SEND_TEXT, 0, msg, (uint16_t)strlen(msg));
-        }
+#ifdef CONFIG_NODE_ROLE_A
+        lora_bridge_send_text(msg);
+#else
+        proto_uart_send_simple(NODE_LORA_A, CMD_LORA_SEND_TEXT, 0, msg, (uint16_t)strlen(msg));
+#endif
         char echo[260];
-        snprintf(echo, sizeof(echo), "[TX LoRa-%c] %s", (s_active_lora_target == NODE_LORA_A) ? 'A' : 'B', msg);
+        snprintf(echo, sizeof(echo), "[TX LoRa] %s", msg);
         ble_usb_bridge_send_text(echo);
         proto_uart_send_log(echo);
     }
@@ -119,6 +110,9 @@ static void on_proto_frame(const proto_frame_t* f) {
         break;
     }
     case CMD_LORA_SEND_TEXT: {
+#ifndef CONFIG_NODE_ROLE_A
+        break;
+#endif
         char txt[PROTO_MAX_PAYLOAD + 1];
         memcpy(txt, f->payload, f->len);
         txt[f->len] = '\0';
@@ -126,10 +120,16 @@ static void on_proto_frame(const proto_frame_t* f) {
         break;
     }
     case CMD_LORA_RAW: {
+#ifndef CONFIG_NODE_ROLE_A
+        break;
+#endif
         lora_bridge_send_raw(f->payload, f->len);
         break;
     }
     case CMD_LORA_SET_MODE: {
+#ifndef CONFIG_NODE_ROLE_A
+        break;
+#endif
         if (f->len >= 1) {
             lora_mode_t m = (lora_mode_t)f->payload[0];
             uint32_t baud = 0;
@@ -144,6 +144,16 @@ static void on_proto_frame(const proto_frame_t* f) {
                      (unsigned long)lora_bridge_get_baud());
             proto_uart_send_log(msg);
         }
+        break;
+    }
+    case CMD_LORA_RECV_TEXT: {
+#ifndef CONFIG_NODE_ROLE_A
+        /* Received LoRa text relayed by A, for a phone or computer connected to B */
+        char txt[PROTO_MAX_PAYLOAD + 1];
+        memcpy(txt, f->payload, f->len);
+        txt[f->len] = '\0';
+        ble_usb_bridge_send_text(txt);
+#endif
         break;
     }
     case CMD_SCAN_START: {
@@ -207,7 +217,9 @@ void app_main(void) {
     uart_ota_mark_valid();
 
     ESP_ERROR_CHECK(proto_uart_init(on_proto_frame));
+#ifdef CONFIG_NODE_ROLE_A
     ESP_ERROR_CHECK(lora_bridge_init(on_lora_rx_text));
+#endif
     ESP_ERROR_CHECK(ble_usb_bridge_init(on_client_line));
     ESP_ERROR_CHECK(rf_survey_init(on_survey_line));
     ESP_ERROR_CHECK(wifi_attack_init(on_attack_event));
