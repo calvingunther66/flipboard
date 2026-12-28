@@ -3,6 +3,7 @@ set(node_srcs
     "proto_uart.c"
     "lora_bridge.c"
     "rf_survey.c"
+    "rf_tracker.c"
     "radio_coord.c"
     "ble_usb_bridge.c"
     "uart_ota.c"

@@ -110,16 +110,15 @@ behavior**.
 
 - **ESP32 artifacts rebuilt.** `esp32_a/b{,_bootloader,_merged}.bin` were rebuilt
   from current source with ESP-IDF **v5.5.1** (`build_all.sh`, default/passive
-  config). Each image validates (`esptool image_info` → 6 segments, validation hash
-  valid) and is confirmed passive. The partition tables are byte-identical to the
-  previous commit (deterministic), so only the app/bootloader/merged images changed.
+  config). The build now includes the passive tracker/locator module
+  (`rf_tracker.c`, receive-only); images are confirmed still passive (zero
+  distinctive attack strings) and carry the tracker. The partition tables remain
+  byte-identical (deterministic); the app/bootloader/merged images changed.
+- **`lora_rf_suite.fap` rebuilt** with stock `ufbt` (Target 7 / API 88.2) to add the
+  Tracker/Locator UI. `marauder_rf.fap` was **not** rebuilt (its source was untouched).
 - **SHA-256 of every artifact is recorded** in
   `firmware/artifacts/SHA256SUMS.txt`. Regenerate with
   `cd firmware/artifacts && sha256sum * > SHA256SUMS.txt` after any rebuild.
-- The Flipper `.fap` files were **not** rebuilt: their source (`flipper_app`,
-  `flipper_app_marauder`) was untouched by this work, and the committed `.fap` was
-  built against the Flipware fork; a stock-`ufbt` rebuild (verified here to still be
-  Target 7 / API 88.2) would only churn bytes with no source change.
 - The Flipper app `#include "protocol.h"` is a byte-identical copy of
   `firmware/common/protocol.h`; consider a symlink or an `fap_include_paths` entry
   so the two can't drift.
