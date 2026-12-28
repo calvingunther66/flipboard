@@ -4,6 +4,7 @@ idf_component_register(
         "proto_uart.c"
         "lora_bridge.c"
         "rf_survey.c"
+        "radio_coord.c"
         "ble_usb_bridge.c"
         "uart_ota.c"
         "wifi_attack.c"

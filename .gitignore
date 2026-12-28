@@ -1,0 +1,4 @@
+firmware/vendor/MeshCore/.pio/
+firmware/flipper_app/dist/
+firmware/flipper_app/.vscode/
+.pio/

@@ -5,6 +5,7 @@
 #include "ble_usb_bridge.h"
 #include "rf_survey.h"
 #include "uart_ota.h"
+#include "radio_coord.h"
 #include "wifi_attack.h"
 #include "nvs_flash.h"
 #include "esp_timer.h"
@@ -16,12 +17,16 @@
 static const char* TAG = "main";
 
 static void on_lora_rx_text(const char* text) {
+    /* Serial delivery is after the LoRa radio event. A reply transmit may follow. */
+    radio_coord_note_lora_serial();
     char tagged[280];
     snprintf(tagged, sizeof(tagged), "[LoRa] %s", text);
     /* Forward to Flipper Zero and to connected BLE/USB phone or computer */
+    /* A forwards received LoRa text to the Flipper. B hears the same text on its
+     * own LoRa UART, so B must not send it to the Flipper again. */
+#ifdef CONFIG_NODE_ROLE_A
     proto_uart_send_simple(NODE_FLIPPER, CMD_LORA_RECV_TEXT, 0, tagged, (uint16_t)strlen(tagged));
-    /* Also show received LoRa text on a phone or computer connected to ESP32-S3 B */
-    proto_uart_send_simple(NODE_ESP32_B, CMD_LORA_RECV_TEXT, 0, tagged, (uint16_t)strlen(tagged));
+#endif
     ble_usb_bridge_send_text(tagged);
 }
 
@@ -53,20 +58,15 @@ static void on_client_line(const char* line) {
                  ble_usb_bridge_ble_connected() ? 1 : 0);
         ble_usb_bridge_send_text(st);
     } else if (strncmp(line, "/lora", 5) == 0) {
-        ble_usb_bridge_send_text("This board has one LoRa node, wired to ESP32-S3 A");
+        ble_usb_bridge_send_text("This board has one LoRa node, with a direct link from both ESP32-S3 A and ESP32-S3 B");
     } else if (strncmp(line, "/mode ", 6) == 0) {
         const char* m = line + 6;
         lora_mode_t lm = LORA_MODE_MESHTASTIC_TEXT;
         if (strncmp(m, "proto", 5) == 0) lm = LORA_MODE_MESHTASTIC_PROTO;
         else if (strncmp(m, "meshcore", 8) == 0) lm = LORA_MODE_MESHCORE;
         else if (strncmp(m, "lorawan", 7) == 0) lm = LORA_MODE_LORAWAN_AT;
-#ifdef CONFIG_NODE_ROLE_A
-        lora_bridge_set_mode(lm, 0);
-#else
-        uint8_t p[5] = { (uint8_t)lm, 0, 0, 0, 0 };
-        proto_uart_send_simple(NODE_LORA_A, CMD_LORA_SET_MODE, 0, p, sizeof(p));
-#endif
-        ble_usb_bridge_send_text("LoRa mode updated");
+        (void)lm;
+        ble_usb_bridge_send_text("LoRa board runs the MeshCore wrapper");
     } else if (strncmp(line, "/scan ", 6) == 0) {
         const char* s = line + 6;
         if (strncmp(s, "stop", 4) == 0) {
@@ -83,11 +83,8 @@ static void on_client_line(const char* line) {
         }
     } else {
         const char* msg = (strncmp(line, "/send ", 6) == 0) ? (line + 6) : line;
-#ifdef CONFIG_NODE_ROLE_A
+        radio_coord_before_lora_tx();
         lora_bridge_send_text(msg);
-#else
-        proto_uart_send_simple(NODE_LORA_A, CMD_LORA_SEND_TEXT, 0, msg, (uint16_t)strlen(msg));
-#endif
         char echo[260];
         snprintf(echo, sizeof(echo), "[TX LoRa] %s", msg);
         ble_usb_bridge_send_text(echo);
@@ -96,6 +93,7 @@ static void on_client_line(const char* line) {
 }
 
 static void on_proto_frame(const proto_frame_t* f) {
+    if (radio_coord_on_frame(f)) return;
     switch (f->cmd) {
     case CMD_PING: {
         char pong[160];
@@ -110,19 +108,15 @@ static void on_proto_frame(const proto_frame_t* f) {
         break;
     }
     case CMD_LORA_SEND_TEXT: {
-#ifndef CONFIG_NODE_ROLE_A
-        break;
-#endif
         char txt[PROTO_MAX_PAYLOAD + 1];
         memcpy(txt, f->payload, f->len);
         txt[f->len] = '\0';
+        radio_coord_before_lora_tx();
         lora_bridge_send_text(txt);
         break;
     }
     case CMD_LORA_RAW: {
-#ifndef CONFIG_NODE_ROLE_A
-        break;
-#endif
+        radio_coord_before_lora_tx();
         lora_bridge_send_raw(f->payload, f->len);
         break;
     }
@@ -217,11 +211,10 @@ void app_main(void) {
     uart_ota_mark_valid();
 
     ESP_ERROR_CHECK(proto_uart_init(on_proto_frame));
-#ifdef CONFIG_NODE_ROLE_A
     ESP_ERROR_CHECK(lora_bridge_init(on_lora_rx_text));
-#endif
     ESP_ERROR_CHECK(ble_usb_bridge_init(on_client_line));
     ESP_ERROR_CHECK(rf_survey_init(on_survey_line));
+    ESP_ERROR_CHECK(radio_coord_init());
     ESP_ERROR_CHECK(wifi_attack_init(on_attack_event));
 
     ESP_LOGW(TAG, "%s v%s booted", NODE_NAME_STR, FW_VERSION_STR);

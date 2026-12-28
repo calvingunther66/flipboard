@@ -1,4 +1,6 @@
 #include "lora_bridge.h"
+#include "protocol.h"
+#include "radio_coord.h"
 #include "board_pins.h"
 #include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
@@ -47,80 +49,49 @@ esp_err_t lora_bridge_set_mode(lora_mode_t mode, uint32_t baud) {
         default:                         baud = 38400;  break;
         }
     }
+    /* The wrapper link is fixed at 115200. A mode command must not change that baud. */
+    (void)baud;
     xSemaphoreTake(s_tx_mutex, portMAX_DELAY);
-    s_mode = mode;
-    s_baud = baud;
-    uart_set_baudrate(LORA_UART_NUM, baud);
+    s_mode = LORA_MODE_MESHCORE;
+    s_baud = 115200;
+    uart_set_baudrate(LORA_UART_NUM, 115200);
     xSemaphoreGive(s_tx_mutex);
     return ESP_OK;
 }
 
+static uint8_t s_lora_seq = 1;
+
+static esp_err_t lora_send_frame(uint8_t cmd, const uint8_t* payload, uint16_t len) {
+    proto_frame_t f;
+    memset(&f, 0, sizeof(f));
+    f.dst = NODE_LORA_A;
+    f.src = THIS_NODE_ID;
+    f.cmd = cmd;
+    f.seq = s_lora_seq++;
+    f.len = len;
+    if (payload && len) memcpy(f.payload, payload, len);
+    uint8_t out[PROTO_MAX_FRAME];
+    size_t n = proto_encode(&f, out, sizeof(out));
+    if (n == 0) return ESP_ERR_INVALID_ARG;
+    xSemaphoreTake(s_tx_mutex, portMAX_DELAY);
+    int w = uart_write_bytes(LORA_UART_NUM, out, n);
+    xSemaphoreGive(s_tx_mutex);
+    return (w == (int)n) ? ESP_OK : ESP_FAIL;
+}
+
 esp_err_t lora_bridge_send_raw(const uint8_t* data, size_t len) {
     if (!data || len == 0) return ESP_ERR_INVALID_ARG;
-    xSemaphoreTake(s_tx_mutex, portMAX_DELAY);
-    int w = uart_write_bytes(LORA_UART_NUM, data, len);
-    xSemaphoreGive(s_tx_mutex);
-    return (w == (int)len) ? ESP_OK : ESP_FAIL;
+    if (len > PROTO_MAX_PAYLOAD) len = PROTO_MAX_PAYLOAD;
+    /* The MeshCore wrapper ignores CMD_LORA_RAW. Stock serial bytes are not spoken. */
+    return lora_send_frame(CMD_LORA_RAW, data, (uint16_t)len);
 }
 
 esp_err_t lora_bridge_send_text(const char* text) {
     if (!text || text[0] == '\0') return ESP_ERR_INVALID_ARG;
     size_t tlen = strlen(text);
-    if (tlen > 220) tlen = 220;
-
-    if (s_mode == LORA_MODE_MESHTASTIC_TEXT) {
-        /* Stock Meshtastic Serial Module in TEXTMSG mode: newline-terminated UTF-8 */
-        char line[230];
-        memcpy(line, text, tlen);
-        line[tlen] = '\n';
-        return lora_bridge_send_raw((const uint8_t*)line, tlen + 1);
-    } else if (s_mode == LORA_MODE_MESHCORE) {
-        /*
-         * Stock MeshCore Companion Radio Serial Protocol:
-         *   [0x3C] [len_lo] [len_hi] [cmd=0x03] [txt_type=0x00] [channel_idx=0x00] [ts:4 LE] [utf8...]
-         */
-        uint8_t pkt[256];
-        uint16_t plen = (uint16_t)(1 + 1 + 1 + 4 + tlen);
-        pkt[0] = MESHCORE_START_APP_TO_RADIO;
-        pkt[1] = (uint8_t)(plen & 0xFF);
-        pkt[2] = (uint8_t)((plen >> 8) & 0xFF);
-        pkt[3] = MESHCORE_CMD_SEND_CHAN_MSG;
-        pkt[4] = 0x00; /* TXT_TYPE_PLAIN */
-        pkt[5] = 0x00; /* default public/primary channel 0 */
-        uint32_t ts = (uint32_t)(xTaskGetTickCount() / configTICK_RATE_HZ);
-        pkt[6] = (uint8_t)(ts & 0xFF);
-        pkt[7] = (uint8_t)((ts >> 8) & 0xFF);
-        pkt[8] = (uint8_t)((ts >> 16) & 0xFF);
-        pkt[9] = (uint8_t)((ts >> 24) & 0xFF);
-        memcpy(&pkt[10], text, tlen);
-        return lora_bridge_send_raw(pkt, 3 + plen);
-    } else if (s_mode == LORA_MODE_LORAWAN_AT) {
-        /*
-         * Stock LoRaWAN AT-command modem:
-         *   If input already starts with "AT", pass it straight through;
-         *   otherwise hex-encode text as an unconfirmed uplink on port 2: AT+SEND=2:<HEX>\r\n
-         */
-        if (tlen >= 2 && (text[0] == 'A' || text[0] == 'a') && (text[1] == 'T' || text[1] == 't')) {
-            char cmd[240];
-            int n = snprintf(cmd, sizeof(cmd), "%.*s\r\n", (int)tlen, text);
-            return lora_bridge_send_raw((const uint8_t*)cmd, (size_t)n);
-        }
-        char cmd[512];
-        int pos = snprintf(cmd, sizeof(cmd), "AT+SEND=2:");
-        size_t max_bytes = tlen > 100 ? 100 : tlen;
-        for (size_t i = 0; i < max_bytes && pos < (int)sizeof(cmd) - 4; i++) {
-            pos += snprintf(cmd + pos, sizeof(cmd) - pos, "%02X", (unsigned char)text[i]);
-        }
-        cmd[pos++] = '\r';
-        cmd[pos++] = '\n';
-        return lora_bridge_send_raw((const uint8_t*)cmd, (size_t)pos);
-    } else {
-        /* LORA_MODE_MESHTASTIC_PROTO: raw line fallback if text sent directly */
-        char line[230];
-        memcpy(line, text, tlen);
-        line[tlen] = '\n';
-        return lora_bridge_send_raw((const uint8_t*)line, tlen + 1);
-    }
+    if (tlen > 160) tlen = 160;
+    /* MeshCore wrapper speaks the board framing, not stock serial. */
+    return lora_send_frame(CMD_LORA_SEND_TEXT, (const uint8_t*)text, (uint16_t)tlen);
 }
 
 static void emit_rx_line(const char* line) {
@@ -131,71 +102,22 @@ static void emit_rx_line(const char* line) {
 static void lora_rx_task(void* arg) {
     (void)arg;
     uint8_t rx_buf[128];
-    char line_buf[256];
-    size_t line_len = 0;
-
-    /* MeshCore binary parser state */
-    uint8_t mc_state = 0;
-    uint16_t mc_len = 0;
-    uint16_t mc_idx = 0;
-    uint8_t mc_pkt[260];
+    proto_parser_t parser;
+    proto_parser_init(&parser);
+    proto_frame_t frame;
 
     while (1) {
         int n = uart_read_bytes(LORA_UART_NUM, rx_buf, sizeof(rx_buf), pdMS_TO_TICKS(30));
         if (n <= 0) continue;
-
-        if (s_mode == LORA_MODE_MESHCORE) {
-            for (int i = 0; i < n; i++) {
-                uint8_t b = rx_buf[i];
-                if (mc_state == 0) {
-                    if (b == MESHCORE_START_RADIO_TO_APP) {
-                        mc_state = 1;
-                    }
-                } else if (mc_state == 1) {
-                    mc_len = b;
-                    mc_state = 2;
-                } else if (mc_state == 2) {
-                    mc_len |= ((uint16_t)b << 8);
-                    mc_idx = 0;
-                    mc_state = (mc_len > 0 && mc_len <= sizeof(mc_pkt)) ? 3 : 0;
-                } else if (mc_state == 3) {
-                    mc_pkt[mc_idx++] = b;
-                    if (mc_idx == mc_len) {
-                        mc_state = 0;
-                        uint8_t code = mc_pkt[0];
-                        if ((code == MESHCORE_RESP_CHAN_MSG || code == MESHCORE_RESP_CONTACT_MSG) && mc_len > 8) {
-                            /* Extract printable UTF-8 tail from MeshCore message payload */
-                            size_t off = (code == MESHCORE_RESP_CHAN_MSG) ? 8 : 12;
-                            if (off < mc_len) {
-                                size_t mlen = mc_len - off;
-                                if (mlen > sizeof(line_buf) - 16) mlen = sizeof(line_buf) - 16;
-                                char out[256];
-                                snprintf(out, sizeof(out), "[MC] %.*s", (int)mlen, (const char*)&mc_pkt[off]);
-                                emit_rx_line(out);
-                            }
-                        } else {
-                            char out[64];
-                            snprintf(out, sizeof(out), "[MC frame 0x%02X len=%u]", code, (unsigned)mc_len);
-                            emit_rx_line(out);
-                        }
-                    }
-                }
-            }
-        } else {
-            /* Line-oriented parsing for Meshtastic TEXTMSG, LoRaWAN AT, and Proto logs */
-            for (int i = 0; i < n; i++) {
-                char c = (char)rx_buf[i];
-                if (c == '\r' || c == '\n') {
-                    if (line_len > 0) {
-                        line_buf[line_len] = '\0';
-                        emit_rx_line(line_buf);
-                        line_len = 0;
-                    }
-                } else if (c >= 0x20 && c < 0x7F) {
-                    if (line_len < sizeof(line_buf) - 1) {
-                        line_buf[line_len++] = c;
-                    }
-                }
+        for (int i = 0; i < n; i++) {
+            if (!proto_parser_feed(&parser, rx_buf[i], &frame)) continue;
+            if (frame.dst != THIS_NODE_ID && frame.dst != NODE_ALL) continue;
+            if (radio_coord_on_frame(&frame)) continue;
+            if (frame.cmd == CMD_LORA_RECV_TEXT && frame.len > 0) {
+                char text[PROTO_MAX_PAYLOAD + 1];
+                memcpy(text, frame.payload, frame.len);
+                text[frame.len] = '\0';
+                emit_rx_line(text);
             }
         }
     }
@@ -206,6 +128,8 @@ esp_err_t lora_bridge_init(lora_rx_text_cb_t on_rx_text) {
     s_tx_mutex = xSemaphoreCreateMutex();
     if (!s_tx_mutex) return ESP_ERR_NO_MEM;
 
+    s_baud = 115200;
+    s_mode = LORA_MODE_MESHCORE;
     uart_config_t cfg = {
         .baud_rate = (int)s_baud,
         .data_bits = UART_DATA_8_BITS,

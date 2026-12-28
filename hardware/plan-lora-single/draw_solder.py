@@ -15,10 +15,10 @@ W, H = 2850, 2460
 img = Image.new("RGB", (W, H), "#fbfaf7")
 d = ImageDraw.Draw(img)
 
-d.text((42, 22), "Solder-side wiring — one horizontal LoRa32 V3, wired to ESP32-S3 A", font=font(32, True), fill="#111")
+d.text((42, 22), "Solder-side wiring — one horizontal LoRa32 V3, linked to ESP32-S3 A and B", font=font(32, True), fill="#111")
 d.text((42, 68), "Drawn as if looking through the board from the component side, so left and right match the component-side layout.", font=font(19), fill="#333")
 d.text((42, 96), "If you flip the board over to solder, left and right swap: match wires by pin name, not by which side looks left.", font=font(19), fill="#333")
-d.text((42, 124), "ESP32 USB-C ends are down. The one LoRa board is horizontal, USB-C left. Its UART goes to ESP32-S3 A GPIO6 and GPIO7.", font=font(19), fill="#333")
+d.text((42, 124), "ESP32 USB-C ends are down. The one LoRa board is horizontal, USB-C left. Its UARTs go to ESP32-S3 A GPIO6/GPIO7 and ESP32-S3 B GPIO6/GPIO7.", font=font(19), fill="#333")
 
 d.rounded_rectangle((X(0), Y(BH), X(BW), Y(0)), radius=10, fill="#245c3c", outline="#0f3d25", width=3)
 cols, rows = 34, 54
@@ -145,6 +145,20 @@ dot(l5x, l5y, C["atx"])
 dot(a7x, a7y, C["arx"])
 dot(l4x, l4y, C["arx"])
 
+
+# B UART: B GPIO6 (left pin 6) TX -> LoRa GPIO7 (J3 pin 18), top row.
+# LoRa GPIO6 (J3 pin 17) TX -> B GPIO7 (left pin 7) RX.
+b6x, b6y = esp_pin(B_left, "L", 6)
+b7x, b7y = esp_pin(B_left, "L", 7)
+l7x, l7y = lora_pin("J3", 18)
+l6x, l6y = lora_pin("J3", 17)
+poly([(b6x, b6y), (54.6, b6y), (54.6, 133.0), (l7x, 133.0), (l7x, l7y)], C["btx"], 5)
+poly([(b7x, b7y), (52.6, b7y), (52.6, 131.2), (l6x, 131.2), (l6x, l6y)], C["brx"], 5)
+dot(b6x, b6y, C["btx"])
+dot(l7x, l7y, C["btx"])
+dot(b7x, b7y, C["brx"])
+dot(l6x, l6y, C["brx"])
+
 # Power: Flipper pin 1 (5V) to the one LoRa 5V, J2 pin 2, on the bottom row.
 # Up the center gap, then left below the LoRa board, then up to J2 pin 2.
 p1x = pin_x(1)
@@ -197,12 +211,15 @@ items = [
     ("Teal: B GPIO17 (left pin 10) to", False, C["ba"]),
     ("A GPIO2 (right pin 5).", False, C["ba"]),
     ("", False, "#111"),
-    ("LoRa joints, now to ESP32-S3 A only", True, "#111"),
+    ("LoRa joints, to ESP32-S3 A and ESP32-S3 B", True, "#111"),
     ("Pink: A GPIO6 (left pin 6) to", False, C["atx"]),
     ("LoRa GPIO5 (J3 pin 16, top row).", False, C["atx"]),
     ("Cyan: LoRa GPIO4 (J3 pin 15, top row) to", False, C["arx"]),
     ("A GPIO7 (left pin 7).", False, C["arx"]),
-    ("B GPIO6 and B GPIO7 are not wired.", False, "#111"),
+    ("Olive: B GPIO6 (left pin 6) to", False, C["btx"]),
+    ("LoRa GPIO7 (J3 pin 18, top row).", False, C["btx"]),
+    ("Green: LoRa GPIO6 (J3 pin 17, top row) to", False, C["brx"]),
+    ("B GPIO7 (left pin 7).", False, C["brx"]),
     ("", False, "#111"),
     ("Power joints", True, "#111"),
     ("Red: Flipper pin 1 (5V) to the one", False, C["p5"]),
@@ -224,7 +241,6 @@ items = [
     ("Flipper pin 9 (3V3).", False, "#b91c1c"),
     ("ESP32 3V3, TX, RX, GPIO13, GPIO14.", False, "#b91c1c"),
     ("A GPIO17 and A GPIO18.", False, "#b91c1c"),
-    ("B GPIO6 and B GPIO7.", False, "#b91c1c"),
     ("ESP32 GPIO35, GPIO36, GPIO37.", False, "#b91c1c"),
     ("LoRa 3V3, Ve, GPIO43, GPIO44.", False, "#b91c1c"),
     ("Do not plug USB into B or the LoRa", False, "#b91c1c"),

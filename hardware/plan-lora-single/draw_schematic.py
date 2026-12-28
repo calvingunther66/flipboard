@@ -84,9 +84,9 @@ def esp(x0, title, sub, used):
     return pos, x0, x1, y1
 
 usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#ea580c", ("L", 22): "#f3f4f6"}
-usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 21): "#ea580c", ("R", 21): "#f3f4f6"}
+usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#ea580c", ("R", 21): "#f3f4f6"}
 posA, ax0, ax1, ay1 = esp(520, "ESP32-S3 A", "Flipper link, link to B, and link to the one LoRa board", usedA)
-posB, bx0, bx1, by1 = esp(1220, "ESP32-S3 B", "Link to A, and passive 2.4 GHz survey. No LoRa board.", usedB)
+posB, bx0, bx1, by1 = esp(1220, "ESP32-S3 B", "Link to A, passive survey, and direct link to the LoRa board.", usedB)
 
 j2 = ["GND","5V","Ve","Ve","44","43","RST","0","36","35","34","33","47","48","26","21","20","19"]
 j3 = ["GND","3V3","3V3","37","46","45","42","41","40","39","38","1","2","3","4","5","6","7"]
@@ -118,7 +118,7 @@ def lora(x0, y0, title, used):
     return pos, x0, x1, y1
 
 ly0 = ay1 + 150
-posLA, lax0, lax1, lay1 = lora(520, ly0, "LoRa32 V3, wired to ESP32-S3 A", {("J3", 15): C_ARX, ("J3", 16): C_ATX, ("J2", 1): "#f3f4f6", ("J2", 2): "#dc2626"})
+posLA, lax0, lax1, lay1 = lora(520, ly0, "LoRa32 V3, linked to ESP32-S3 A and ESP32-S3 B", {("J3", 15): C_ARX, ("J3", 16): C_ATX, ("J3", 17): C_BRX, ("J3", 18): C_BTX, ("J2", 1): "#f3f4f6", ("J2", 2): "#dc2626"})
 # Second LoRa board removed.
 
 # Flipper TX
@@ -157,6 +157,19 @@ wire([(qx+8, qy), (lax1+64, qy), (lax1+64, ay1+108), (444, ay1+108), (444, py), 
 # labels in the gap, centered under each ESP
 d.text(((ax0+ax1)/2, ay1+62), "Pink: A GPIO6 (L6) TX → LoRa GPIO5 (J3-16) RX", font=font(15, True), fill=C_ATX, anchor="ma")
 d.text(((ax0+ax1)/2, ay1+116), "Cyan: LoRa GPIO4 (J3-15) TX → A GPIO7 (L7) RX", font=font(15, True), fill=C_ARX, anchor="ma")
+
+
+# B GPIO6 L6 TX -> LoRa GPIO7 J3-18
+px, py = posB[("L", 6)]
+qx, qy = posLA[("J3", 18)]
+wire([(px-8, py), (bx0-28, py), (bx0-28, ay1+140), (lax1+92, ay1+140), (lax1+92, qy), (qx+8, qy)], C_BTX, 5)
+
+# LoRa GPIO6 J3-17 TX -> B GPIO7 L7 RX
+qx, qy = posLA[("J3", 17)]
+px, py = posB[("L", 7)]
+wire([(qx+8, qy), (lax1+118, qy), (lax1+118, ay1+168), (bx0-52, ay1+168), (bx0-52, py), (px-8, py)], C_BRX, 5)
+d.text(((bx0+bx1)/2, ay1+150), "Olive: B GPIO6 (L6) TX → LoRa GPIO7 (J3-18) RX", font=font(15, True), fill=C_BTX, anchor="ma")
+d.text(((bx0+bx1)/2, ay1+178), "Green: LoRa GPIO6 (J3-17) TX → B GPIO7 (L7) RX", font=font(15, True), fill=C_BRX, anchor="ma")
 
 # Power: Flipper pin 1 5V to the one LoRa 5V pin (J2 pin 2).
 C_P5 = "#dc2626"
@@ -205,6 +218,8 @@ lines = [
     ("Teal: B GPIO17 (L10) → A GPIO2 (R5)", False, C_BA),
     ("Pink: A GPIO6 (L6) → LoRa GPIO5 (J3-16)", False, C_ATX),
     ("Cyan: LoRa GPIO4 (J3-15) → A GPIO7 (L7)", False, C_ARX),
+    ("Olive: B GPIO6 (L6) → LoRa GPIO7 (J3-18)", False, C_BTX),
+    ("Green: LoRa GPIO6 (J3-17) → B GPIO7 (L7)", False, C_BRX),
     ("Black: common ground", False, C_GND),
     ("Red: Flipper pin 1 (5V) → the one LoRa 5V pin", False, "#dc2626"),
     ("Dark orange: A 5V pin → B 5V pin", False, "#ea580c"),

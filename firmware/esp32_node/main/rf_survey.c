@@ -13,6 +13,8 @@
 static const char* TAG = "rf_survey";
 static rf_survey_line_cb_t s_cb = NULL;
 static volatile rf_scan_mode_t s_mode = SCAN_MODE_STOP;
+static volatile rf_scan_mode_t s_wanted = SCAN_MODE_STOP;
+static volatile bool s_coord_pause = false;
 static bool s_wifi_inited = false;
 static uint32_t s_ble_report_count = 0;
 
@@ -30,6 +32,7 @@ static const char* auth_to_str(wifi_auth_mode_t m) {
 }
 
 static void on_ble_adv(const uint8_t addr[6], int8_t rssi, const char* name) {
+    if (s_coord_pause) return;
     if (s_mode != SCAN_MODE_BLE && s_mode != SCAN_MODE_DUAL) return;
     if (++s_ble_report_count > 30) return; /* Rate-limit per cycle */
     char line[140];
@@ -50,14 +53,17 @@ static void wifi_survey_task(void* arg) {
 
     while (1) {
         rf_scan_mode_t m = s_mode;
-        if (m == SCAN_MODE_WIFI || m == SCAN_MODE_DUAL) {
+        if (s_coord_pause) {
+            s_ble_report_count = 0;
+            vTaskDelay(pdMS_TO_TICKS(40));
+        } else if (m == SCAN_MODE_WIFI || m == SCAN_MODE_DUAL) {
             /* Split 2.4 GHz channels across A (1-6) and B (7-13) for faster dual-antenna survey */
 #ifdef CONFIG_NODE_ROLE_A
             uint8_t ch_start = 1, ch_end = 6;
 #else
             uint8_t ch_start = 7, ch_end = 13;
 #endif
-            for (uint8_t ch = ch_start; ch <= ch_end && (s_mode == SCAN_MODE_WIFI || s_mode == SCAN_MODE_DUAL); ch++) {
+            for (uint8_t ch = ch_start; ch <= ch_end && !s_coord_pause && (s_mode == SCAN_MODE_WIFI || s_mode == SCAN_MODE_DUAL); ch++) {
                 wifi_scan_config_t cfg;
                 memset(&cfg, 0, sizeof(cfg));
                 cfg.channel = ch;
@@ -114,7 +120,16 @@ esp_err_t rf_survey_init(rf_survey_line_cb_t on_result_line) {
     return ESP_OK;
 }
 
-esp_err_t rf_survey_start(rf_scan_mode_t mode) {
+static void apply_wanted_scan(void) {
+    rf_scan_mode_t mode = s_wanted;
+    if (s_coord_pause) {
+        s_mode = SCAN_MODE_STOP;
+        ble_usb_bridge_stop_passive_scan();
+        if (s_wifi_inited) {
+            esp_wifi_scan_stop();
+        }
+        return;
+    }
     s_mode = mode;
     s_ble_report_count = 0;
     if (mode == SCAN_MODE_BLE || mode == SCAN_MODE_DUAL) {
@@ -122,14 +137,30 @@ esp_err_t rf_survey_start(rf_scan_mode_t mode) {
     } else {
         ble_usb_bridge_stop_passive_scan();
     }
+}
+
+esp_err_t rf_survey_start(rf_scan_mode_t mode) {
+    s_wanted = mode;
+    apply_wanted_scan();
     return ESP_OK;
 }
 
 void rf_survey_stop(void) {
+    s_wanted = SCAN_MODE_STOP;
     s_mode = SCAN_MODE_STOP;
     ble_usb_bridge_stop_passive_scan();
 }
 
 rf_scan_mode_t rf_survey_get_mode(void) {
-    return s_mode;
+    return s_wanted;
+}
+
+void rf_survey_set_coord_pause(bool paused) {
+    if (s_coord_pause == paused) return;
+    s_coord_pause = paused;
+    apply_wanted_scan();
+}
+
+bool rf_survey_coord_paused(void) {
+    return s_coord_pause;
 }

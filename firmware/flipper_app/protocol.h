@@ -42,6 +42,11 @@ typedef enum {
     CMD_ATK_START      = 0x52, /* payload: type(1) + param(1) (rf_attack_type_t) */
     CMD_ATK_STOP       = 0x53,
     CMD_ATK_EVENT      = 0x54, /* ESP->Flipper: status / handshake / PMKID text line */
+
+    /* Radio coordination on the existing UART links. See firmware/COORDINATION.md.
+     * These frames never command the stock LoRa firmware. */
+    CMD_RADIO_HOLD     = 0x60, /* payload: actor(1) + action(1) + hold_ms LE(2) + flags(1) */
+    CMD_RADIO_RESUME   = 0x61, /* payload: actor(1) + action(1); release a hold early */
 } proto_cmd_t;
 
 typedef enum {
@@ -50,6 +55,12 @@ typedef enum {
     LORA_MODE_MESHCORE         = 3,
     LORA_MODE_LORAWAN_AT       = 4,
 } lora_mode_t;
+
+
+#define RADIO_ACT_LORA_TX       1 /* we are about to hand a transmit request to the LoRa board */
+#define RADIO_ACT_LORA_RX_SEEN  2 /* LoRa serial delivered traffic after the fact; possible reply TX */
+#define RADIO_FLAG_BEST_EFFORT  0x01
+#define RADIO_HOLD_PAYLOAD_LEN  5
 
 typedef enum {
     SCAN_MODE_STOP        = 0,

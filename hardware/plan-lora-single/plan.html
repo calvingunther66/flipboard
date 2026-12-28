@@ -5,12 +5,12 @@
 <ul>
 <li>One LoRa32 V3 instead of two. The second LoRa board and its socket are omitted.</li>
 <li>The remaining LoRa board is horizontal, USB-C on the left and antenna end on the right, matching Heltec's cover and dimension drawing.</li>
-<li>That LoRa board talks only to ESP32-S3 A, on the same pins LoRa A used: A GPIO6 TX to LoRa GPIO5 RX, and LoRa GPIO4 TX to A GPIO7 RX.</li>
-<li>ESP32-S3 B GPIO6 and GPIO7 are no longer wired. B stays for the passive 2.4 GHz survey and the A-to-B link.</li>
+<li>That LoRa board has a direct UART to both ESP32-S3 boards. A GPIO6 TX goes to LoRa GPIO5 RX, and LoRa GPIO4 TX goes to A GPIO7 RX. B GPIO6 TX goes to LoRa GPIO7 RX, and LoRa GPIO6 TX goes to B GPIO7 RX.</li>
+<li>LoRa GPIO6 is J3 pin 17 and LoRa GPIO7 is J3 pin 18. Those are header pins, not the CP2102 USB serial pins GPIO43 and GPIO44.</li>
 <li>Flipper pin 1 (5V) powers only the one LoRa 5V pin. It no longer feeds a second LoRa board.</li>
 <li>ESP32-S3 A still powers ESP32-S3 B from A's 5V pin. The one USB-C power cable still plugs into A.</li>
 <li>One 915 MHz antenna is mounted. The second 915 MHz antenna is not mounted.</li>
-<li>Firmware sends all LoRa text to the board on A. ESP32-S3 B does not open a LoRa UART.</li>
+<li>Firmware on each ESP32-S3 talks to the LoRa board on its own UART. The LoRa board runs a MeshCore wrapper, not stock Meshtastic or LoRaWAN.</li>
 </ul>
 <h2>Board and placement</h2>
 <p>Use the 9 × 15 cm double-sided perfboard, Amazon B08WJBS4HK. Stand it upright on the Flipper: 90 mm wide and 150 mm tall. The holes are on a 2.54 mm grid. The board is 1.6 mm thick.</p>
@@ -42,6 +42,7 @@
 <li>J2 moves to the bottom row.</li>
 <li>Pin 1 of each row stays at the USB-C end, now the left end.</li>
 <li>LoRa GPIO5 is J3 pin 16 and GPIO4 is J3 pin 15, on the top row toward the right.</li>
+<li>LoRa GPIO6 is J3 pin 17 and GPIO7 is J3 pin 18, the next two pins on that same top row.</li>
 <li>LoRa 5V is J2 pin 2 and LoRa GND is J2 pin 1, on the bottom row toward the left.</li>
 </ul>
 <p>The one USB-C plug on A points down toward the Flipper. Bend that cable aside before it reaches the Flipper. The LoRa USB-C faces left and is used only to flash that board.</p>
@@ -78,9 +79,10 @@
 <tr><td>ESP32-S3 A GPIO15, module left header pin 8</td><td>Flipper RX, pin 14</td><td>Unchanged</td></tr>
 <tr><td>ESP32-S3 A GPIO1, module right header pin 4</td><td>ESP32-S3 B GPIO18, module left header pin 11</td><td>Unchanged</td></tr>
 <tr><td>ESP32-S3 B GPIO17, module left header pin 10</td><td>ESP32-S3 A GPIO2, module right header pin 5</td><td>Unchanged</td></tr>
-<tr><td>ESP32-S3 A GPIO6, module left header pin 6</td><td>LoRa GPIO5, J3 pin 16</td><td>Kept, now the only LoRa UART</td></tr>
-<tr><td>LoRa GPIO4, J3 pin 15</td><td>ESP32-S3 A GPIO7, module left header pin 7</td><td>Kept, now the only LoRa UART</td></tr>
-<tr><td>ESP32-S3 B GPIO6 and GPIO7</td><td>Not connected</td><td>Removed with LoRa B</td></tr>
+<tr><td>ESP32-S3 A GPIO6, module left header pin 6</td><td>LoRa GPIO5, J3 pin 16</td><td>Kept, A to LoRa</td></tr>
+<tr><td>LoRa GPIO4, J3 pin 15</td><td>ESP32-S3 A GPIO7, module left header pin 7</td><td>Kept, LoRa to A</td></tr>
+<tr><td>ESP32-S3 B GPIO6, module left header pin 6</td><td>LoRa GPIO7, J3 pin 18</td><td>Added, B to LoRa</td></tr>
+<tr><td>LoRa GPIO6, J3 pin 17</td><td>ESP32-S3 B GPIO7, module left header pin 7</td><td>Added, LoRa to B</td></tr>
 <tr><td>Ground bus</td><td>LoRa GND, J2 pin 1</td><td>One LoRa ground</td></tr>
 <tr><td>Flipper pin 1, 5V</td><td>LoRa 5V, J2 pin 2</td><td>One LoRa power wire</td></tr>
 <tr><td>ESP32-S3 A 5V, module left pin 21</td><td>ESP32-S3 B 5V, module left pin 21</td><td>Unchanged</td></tr>
@@ -91,18 +93,19 @@
 <li>The Flipper UART reaches only ESP32-S3 A.</li>
 <li>A has a UART pair to B.</li>
 <li>A has a UART pair to the one LoRa board.</li>
-<li>B has no LoRa UART.</li>
+<li>B has its own UART pair to the same LoRa board.</li>
 </ul>
-<p>A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth or USB can still send text: B forwards it to A, and A sends it to the LoRa board. Received LoRa text is sent by A to the Flipper and to B, so a phone or computer on B sees replies too.</p>
+<p>A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth or USB sends text on B's own UART to the LoRa board. The MeshCore wrapper sends received LoRa text to both ESP32 boards. A forwards that text to the Flipper. B shows it on a phone or computer connected to B, and does not send a second copy to the Flipper.</p>
 <p>On the solder side, match wires by pin name. The solder-side drawing is drawn as if looking through the board from the component side, so left and right match the component-side layout. If you flip the board over to solder, left and right swap.</p>
 <p>Where two insulated wires cross on the solder-side drawing, they do not join. A colored dot is a solder joint.</p>
-<p>Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A's unused GPIO17 and GPIO18, B GPIO6 and GPIO7, and LoRa 3V3, Ve, GPIO43, and GPIO44.</p>
+<p>Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A's unused GPIO17 and GPIO18, and LoRa 3V3, Ve, GPIO43, and GPIO44.</p>
 <h2>Firmware</h2>
-<p>The pin numbers for the LoRa UART did not change. The topology did: there is no LoRa board on B.</p>
+<p>Both ESP32 boards open a LoRa UART on GPIO6 TX and GPIO7 RX.</p>
 <ul>
-<li>ESP32-S3 A still bridges Meshtastic, MeshCore, and LoRaWAN serial on GPIO6/GPIO7.</li>
-<li>ESP32-S3 B no longer starts its LoRa UART, and it ignores LoRa send and mode commands addressed to it.</li>
-<li>Text typed on B is forwarded to the LoRa board on A.</li>
+<li>The LoRa board runs the MeshCore wrapper in <code>firmware/lora_wrapper/</code>. It speaks the board framing on LoRa GPIO5/GPIO4 to A and on LoRa GPIO7/GPIO6 to B.</li>
+<li>ESP32-S3 B starts its LoRa UART and sends text to the wrapper directly.</li>
+<li>Text typed on B goes to the LoRa board on B's own link, not through A.</li>
+<li>Before the SX1262 transmits, the wrapper sends a hold to both ESP32 boards. See <code>firmware/COORDINATION.md</code>.</li>
 <li>Frames addressed to the old LoRa B node ID are delivered to the LoRa board on A, so an older sender does not disappear into B.</li>
 <li>The Flipper app has one "Text via LoRa" item and one set of mode choices.</li>
 <li>The 2.4 GHz feature stays passive scan and survey only.</li>
@@ -122,12 +125,12 @@
 <h2>Checks before power-on</h2>
 <ul>
 <li>Continuity from Flipper GND pins 8, 11, and 18 to a GND pin on each ESP32-S3 and on the LoRa board.</li>
-<li>Continuity on the Flipper UART wires, the A-to-B wires, and the two LoRa UART wires, and no continuity between neighboring pads.</li>
+<li>Continuity on the Flipper UART wires, the A-to-B wires, and the four LoRa UART wires, and no continuity between neighboring pads.</li>
 <li>Continuity from ESP32-S3 A 5V to ESP32-S3 B 5V.</li>
 <li>Continuity from Flipper pin 1 to the LoRa 5V pin, J2 pin 2.</li>
 <li>No continuity from Flipper pin 1 to any 3V3 pin, and no continuity from Flipper pin 9 to any board pin.</li>
 <li>No continuity from A 5V to Flipper pin 1. Those are separate supplies.</li>
-<li>No wire on B GPIO6 or B GPIO7.</li>
+<li>Continuity from B GPIO6 to LoRa GPIO7, J3 pin 18, and from LoRa GPIO6, J3 pin 17, to B GPIO7.</li>
 <li>Each ESP32 USB-C end faces the Flipper. The LoRa USB-C faces left, and the LoRa antenna end faces right.</li>
 <li>Antennas are connected, and coax is clear of the USB plug on A.</li>
 </ul>
@@ -135,7 +138,7 @@
 <p>No new part is required. One of the two LoRa32 V3 boards and one of the two 915 MHz antennas are unused by this board. They can stay as spares.</p>
 <h2>Drawings</h2>
 <ul>
-<li>schematic.png: electrical schematic, one LoRa board wired to ESP32-S3 A</li>
+<li>schematic.png: electrical schematic, one LoRa board wired to ESP32-S3 A and ESP32-S3 B</li>
 <li>layout-top.png: component-side placement, horizontal LoRa board, OLED reading left to right</li>
 <li>layout-solder.png: solder-side signal and power wires</li>
 <li>side-view.png: side view from the left edge, LoRa USB-C end facing the viewer</li>

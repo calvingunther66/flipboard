@@ -17,7 +17,10 @@
  * The one LoRa32 V3 <-> ESP32-S3 A:
  *   A GPIO6 (TX) -> LoRa GPIO5 (RX)
  *   LoRa GPIO4 (TX) -> A GPIO7 (RX)
- * ESP32-S3 B GPIO6 and GPIO7 are not wired to a LoRa board.
+ * ESP32-S3 B <-> the same LoRa32 V3:
+ *   B GPIO6 (TX) -> LoRa GPIO7 (RX)
+ *   LoRa GPIO6 (TX) -> B GPIO7 (RX)
+ * LoRa GPIO43/44 stay unused. They are the CP2102 USB serial pins.
  */
 
 #define UART_BAUD_FLIPPER   115200
