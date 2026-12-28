@@ -1,70 +1,108 @@
 # flipboard — design & firmware audit
 
-Audited 2026-12-26 against commit `58806cb`. Scope: the chip/perfboard plans in
-`hardware/` and the firmware in `firmware/` (grokbot / `cursorgrok`'s work, tracked
-in the AgentPages `devwork` room). Verdict: **the design is sound and internally
-consistent, and the 2.4 GHz firmware is genuinely passive (scan-only, no attacks)**,
-as the author claimed. Items below are fixes made, plus notes and open risks.
+Audited 2026-12-28 against commit `9b1f908` (the move to **one** LoRa32 V3 board
+plus the MeshCore wrapper). Scope: the perfboard plan in
+`hardware/plan-lora-single/` and the firmware in `firmware/`. Verdict: **the design
+is sound and internally consistent, the one-LoRa-board move is reflected
+end-to-end, and the 2.4 GHz firmware is still genuinely passive (scan-only, no
+attacks in the base suite).** Items below are what was verified, the cleanups
+applied in this pass, and open notes.
 
-## What was verified locally
-- **Flipper app compiles clean.** `firmware/flipper_app` built with `ufbt`
-  (Target 7, API 87.1) with no warnings or errors. Note: the committed
-  `lora_rf_suite.fap` was built against the Flipware fork's API **88.2**; the source
-  is portable and also builds against stock API 87.1.
-- **ESP32 images are valid ESP32-S3 builds.** `esptool image-info esp32_a.bin` →
-  ESP32-S3, 16 MB flash, 6 segments, sane load addresses. `esp32_b.bin` matches.
-- **Partition map fits flash exactly.** `partitions.csv`: ota_0 @0x20000 (5 MB),
-  ota_1 @0x520000 (5 MB), spiffs @0xA20000 (6 MB) = 0x1000000 = 16 MB. Merge offsets
-  in `build_all.sh` (bootloader 0x0, table 0x8000, app 0x20000) match the table.
-- **Protocol framing is coherent** across the three implementations (common
-  `protocol.h`, ESP `proto_uart.c`, Flipper app): `AA 55 dst src cmd seq len16
-  payload crc16`, CRC-16/CCITT over `dst..payload`, length-bounded parser.
+## Topology as built
 
-## Fixes applied in this audit
-1. **`firmware/DESIGN.md`** — replaced the build-box `/workspace/flipper-boards/...`
-   paths with repo-relative ones, and corrected the wiring-table reference from
-   `plan-lora-inverted` to `plan-lora-power` (the firmware's pin map matches the
-   power revision, not the inverted one).
-2. **`firmware/esp32_node/build_all.sh`** — removed the hardcoded
-   `/workspace/esp32-mesh/.esp-idf` and `cmake-venv` paths; it now honours an
-   existing `$IDF_PATH` and sources `export.sh` only if `idf.py` isn't already on
-   PATH, so it runs on any machine with ESP-IDF v5.x installed.
+Two Lonely Binary ESP32-S3 boards (A, B) and **one** Heltec-style LoRa32 V3.
+The Flipper UART reaches only A. The LoRa board has **two independent
+point-to-point UART links**, one to each ESP32 — not a shared bus — so no pin is
+driven by two masters:
 
-## Firmware notes (no change required, flagged for awareness)
-- **Passive posture confirmed.** Wi-Fi survey uses `WIFI_SCAN_TYPE_PASSIVE`
-  (listen-only, no probe requests). BLE survey uses `ble_gap_disc` with
-  `params.passive = 1` (no SCAN_REQ). There is no deauth/beacon/inject path anywhere
-  in the tree. Merging ESP32 Marauder changes this — see "Attack posture" below.
-- **US channel range.** `rf_survey.c` scans ch 1–6 on A and **7–13** on B. Channels
-  12–13 are receive-only/legal to listen to in the US but are outside the US TX set;
-  harmless for passive listening but worth knowing if the split is ever reused for TX.
-- **Node-B OTA path.** Flashing ESP32-S3 B over the Flipper works by tunnelling
-  frames through A (`dispatch_rx_frame` forwards Flipper↔B and relays B's ACKs back).
-  Correct, but it means a failed/interrupted A firmware makes B unreachable from the
-  Flipper until A is re-flashed over USB-C.
-- **First flash + LoRa boards need USB-C.** Correct and well-documented: EN, GPIO0/BOOT
-  and the ROM UART are not wired to the Flipper, so the Flipper cannot flash a blank
-  ESP32-S3 or any LoRa32 V3 board. Only UART-OTA updates of already-running A/B work.
+- A GPIO6(TX)→LoRa GPIO5(RX, J3-16); LoRa GPIO4(TX, J3-15)→A GPIO7(RX)
+- B GPIO6(TX)→LoRa GPIO7(RX, J3-18); LoRa GPIO6(TX, J3-17)→B GPIO7(RX)
 
-## Reproducibility / supply-chain
-- **Committed binaries are not locally reproducible yet.** `build_all.sh` needs
-  ESP-IDF v5.x, which is not installed on this Mac (`idf.py` not found). The
-  `firmware/artifacts/*.bin` are therefore opaque blobs for now — fine to flash, but
-  they can't be rebuilt-and-diffed until ESP-IDF is set up. SHA-256 of the current
-  artifacts is recorded in git; rebuild and compare once ESP-IDF is installed.
-- The Flipper `.fap` **is** reproducible here via `ufbt` (see above). One snag: the
-  app does `#include "protocol.h"`, which lives in `firmware/common/`; the `ufbt`
-  build needs that header beside the source (or an include path to `common/`). The
-  committed app and `firmware/flipper_app/protocol.h` are byte-identical copies of
-  `firmware/common/protocol.h` — consider symlinking or an `fap_include_paths` entry
+The LoRa board runs the MeshCore wrapper (`firmware/lora_wrapper/`), which speaks
+the board framing on both links. Both ESP32 boards open a LoRa UART and send text
+on their own link. The wrapper fans received text out to both; **only A forwards
+it to the Flipper**, B shows it on its own BLE/USB — so no double-print.
+
+## What was verified
+
+- **Wiring diagram ↔ firmware match.** `hardware/plan-lora-single/schematic.png`
+  and `flipper-esp32-lora-perfboard-plan.md` agree pin-for-pin with `board_pins.h`,
+  `lora_wrapper/board_link.cpp` (`link_a` rx=5/tx=4, `link_b` rx=7/tx=6),
+  `DESIGN.md §2`, and `COORDINATION.md`.
+- **Pin choice is valid on the Heltec V3.** Per the vendor pinout
+  (`hardware/plan-lora/refs/v32.txt`), GPIO4/5/6/7 = J3 pins 15–18, all free
+  ADC/TOUCH pins — not strapping pins, not the SX1262/OLED lines, and correctly
+  **not** the CP2102 USB serial pins (GPIO43/44, left unused).
+- **Protocol framing is coherent** across all four copies (`common`,
+  `flipper_app`, `flipper_app_marauder`, `lora_wrapper`): `AA 55 dst src cmd seq
+  len16 payload crc16`, CRC-16/CCITT `0x1021`, 512-byte max payload. `common` and
+  `flipper_app` `protocol.h` are byte-identical; node/radio/command defs match the
+  wrapper copy.
+- **Both boards init the LoRa UART** unconditionally (`lora_bridge_init` in
+  `app_main`); B sends via its own direct link (`lora_send_frame` →
+  `LORA_UART_NUM`), not through A.
+- **Backward compatibility.** Frames addressed to the old `NODE_LORA_B` id are
+  accepted by the wrapper and by A's receive path and delivered to the single
+  board, so an older sender does not disappear.
+- **Radio coordination is safe.** Before every SX1262 transmit the wrapper holds
+  both ESP32s (40 ms settle) and sends resume on finish/fail; A also pre-holds a
+  send it is about to hand over. Each board self-releases on timeout
+  (`radio_coord.c`), so a lost resume cannot wedge a board. The 2.4 GHz side is
+  passive survey only; coordination starts no transmit.
+- **Passive posture confirmed** in the base suite. Wi-Fi survey uses
+  `WIFI_SCAN_TYPE_PASSIVE`; BLE survey uses `ble_gap_disc` with `passive = 1`. The
+  optional ESP32 Marauder active suite is a separate, clearly-labelled firmware
+  (`wifi_attack.c`, `marauder_rf.fap`) — see `MARAUDER.md`.
+- **Console freed for UART0 remap.** `sdkconfig.defaults` routes the console to
+  USB-Serial-JTAG (`CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`,
+  `CONFIG_ESP_CONSOLE_SECONDARY_NONE=y`), so A can remap UART0 from GPIO43/44 to
+  GPIO6/7.
+
+## Power
+
+Unchanged and electrically sane. The one USB-C cable powers A; A's 5V pin feeds B;
+Flipper pin 1 (5 V) feeds the LoRa board only. The plan correctly forbids feeding
+the LoRa board from A's 5V pin, since A's Schottky-dropped ~4.6 V is below Heltec's
+4.7 V minimum.
+
+## Cleanups applied in this pass
+
+1. **`board_pins.h`** — removed the now-unused `HAS_LOCAL_LORA` and
+   `LOCAL_LORA_NODE_ID` macros. They were referenced nowhere, and their role-B
+   values (`0`, `NODE_LORA_B`) had become misleading: B does have a direct LoRa
+   link, and the board self-IDs as `NODE_LORA_A` on both links.
+2. **`proto_uart.c`** — on B, `proto_uart_send` no longer tunnels
+   `NODE_LORA_A`/`NODE_LORA_B` frames to A. B reaches the LoRa board on its own
+   UART via `lora_bridge`; the old branch was dead but would have misrouted had any
+   future B code addressed the board through `proto_uart`.
+3. **`radio_coord.c`** — removed a redundant nested `#ifdef CONFIG_NODE_ROLE_A`
+   in `send_hold` whose `#else` branch was unreachable (the function is already
+   A-only).
+
+These three changes are comment/structure cleanups with **no change to emitted
+behavior**, so the committed `firmware/artifacts/*.bin` remain functionally valid.
+A fresh rebuild will differ only incidentally; rebuild and re-record SHAs when
+ESP-IDF is available (see below).
+
+## Open notes (no change required)
+
+- **US channel range.** B's passive survey scans ch 7–13; ch 12–13 are
+  listen-only-legal in the US — harmless for passive RX, but do not reuse that
+  split for TX.
+- **Node-B OTA path.** Flashing B over the Flipper tunnels through A; a
+  failed/interrupted A firmware makes B unreachable from the Flipper until A is
+  re-flashed over USB-C.
+- **First flash + LoRa board need USB-C.** EN, GPIO0/BOOT and the ROM UART are not
+  wired to the Flipper, so it cannot flash a blank ESP32-S3 or the LoRa32 V3. Only
+  UART-OTA updates of an already-running A/B work.
+
+## Reproducibility
+
+- ESP-IDF and `ufbt` are not installed on the audit host (`idf.py`/`ufbt` not
+  found), so the committed binaries were not rebuilt-and-diffed this pass. The
+  source cleanups above do not change behavior; rebuild with ESP-IDF v5.x
+  (`firmware/esp32_node/build_all.sh`, `IDF_PATH` set) and `ufbt`
+  (`firmware/flipper_app`) and compare SHAs when a build box is available.
+- The Flipper app `#include "protocol.h"` is a byte-identical copy of
+  `firmware/common/protocol.h`; consider a symlink or an `fap_include_paths` entry
   so the two can't drift.
-
-## Attack posture (relevant to the Marauder merge)
-Today everything 2.4 GHz is passive. **ESP32 Marauder adds active capabilities**
-(deauth, beacon/probe floods, packet injection). Per the owner's stated use —
-personal networks and authorized pentesting only — that is a legitimate dual-use
-addition, but it is a real change in what the device can emit. Keep Marauder on a
-clearly-labelled board/firmware and only transmit against networks you own or are
-authorized to test. The integration shipped in this repo — see `MARAUDER.md` and
-`firmware/esp32_node/main/wifi_attack.c` (ESP32, needs an on-box ESP-IDF build) plus the
-separate `marauder_rf.fap` (built & verified here).
