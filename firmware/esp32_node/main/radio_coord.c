@@ -45,12 +45,9 @@ static void send_hold(uint8_t action, uint16_t hold_ms, uint8_t flags) {
     p[2] = (uint8_t)(hold_ms & 0xFF);
     p[3] = (uint8_t)((hold_ms >> 8) & 0xFF);
     p[4] = flags;
-#ifdef CONFIG_NODE_ROLE_A
+    /* Only A originates holds: it pauses B and tells the Flipper. */
     proto_uart_send_simple(NODE_ESP32_B, CMD_RADIO_HOLD, 0, p, sizeof(p));
     proto_uart_send_simple(NODE_FLIPPER, CMD_RADIO_HOLD, 0, p, sizeof(p));
-#else
-    proto_uart_send_simple(NODE_ESP32_A, CMD_RADIO_HOLD, 0, p, sizeof(p));
-#endif
 }
 
 #endif

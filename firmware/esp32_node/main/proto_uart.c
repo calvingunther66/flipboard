@@ -49,9 +49,10 @@ esp_err_t proto_uart_send(const proto_frame_t* frame) {
     }
     return ESP_OK;
 #else
-    /* On ESP32-S3 B, everything bound for Flipper, A, or the LoRa board goes to A */
-    if (frame->dst == NODE_FLIPPER || frame->dst == NODE_ESP32_A ||
-        frame->dst == NODE_LORA_A || frame->dst == NODE_LORA_B || frame->dst == NODE_ALL) {
+    /* On ESP32-S3 B, frames for the Flipper or A go to A over the peer UART.
+     * B reaches the LoRa board on its own direct UART via lora_bridge, not through
+     * A, so LoRa-bound frames are not tunnelled here. */
+    if (frame->dst == NODE_FLIPPER || frame->dst == NODE_ESP32_A || frame->dst == NODE_ALL) {
         return write_frame_to_port(PEER_UART_NUM, frame);
     }
     return ESP_OK;

@@ -29,8 +29,6 @@
 #ifdef CONFIG_NODE_ROLE_A
 #define THIS_NODE_ID        NODE_ESP32_A
 #define PEER_NODE_ID        NODE_ESP32_B
-#define LOCAL_LORA_NODE_ID  NODE_LORA_A
-#define HAS_LOCAL_LORA      1
 #define NODE_NAME_STR       "ESP32-S3-A"
 #define BLE_DEVICE_NAME     "FlipperLoRa-A"
 
@@ -49,8 +47,6 @@
 #else
 #define THIS_NODE_ID        NODE_ESP32_B
 #define PEER_NODE_ID        NODE_ESP32_A
-#define LOCAL_LORA_NODE_ID  NODE_LORA_B
-#define HAS_LOCAL_LORA      0
 #define NODE_NAME_STR       "ESP32-S3-B"
 #define BLE_DEVICE_NAME     "FlipperLoRa-B"
 
