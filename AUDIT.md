@@ -79,10 +79,20 @@ the LoRa board from A's 5V pin, since A's Schottky-dropped ~4.6 V is below Helte
    in `send_hold` whose `#else` branch was unreachable (the function is already
    A-only).
 
-These three changes are comment/structure cleanups with **no change to emitted
-behavior**, so the committed `firmware/artifacts/*.bin` remain functionally valid.
-A fresh rebuild will differ only incidentally; rebuild and re-record SHAs when
-ESP-IDF is available (see below).
+The three changes above are comment/structure cleanups with **no change to emitted
+behavior**.
+
+4. **Build system now matches the shipped artifacts (`main/CMakeLists.txt`,
+   `main/main.c`, `Kconfig.projbuild`).** The committed `esp32_a/b` binaries are
+   passive (the active-suite object is excluded — verified: none of
+   `wifi_attack.c`'s distinctive strings appear in them), but `CMakeLists.txt`
+   compiled `wifi_attack.c` unconditionally, which (a) does not link on ESP-IDF
+   v5.5.1 — the `ieee80211_raw_frame_sanity_check` raw-TX unlock collides with
+   `libnet80211.a` — and (b) would have produced an attack-capable image, not the
+   passive one that is committed. `wifi_attack.c` is now gated behind
+   `CONFIG_ENABLE_WIFI_ATTACK` (**default off**), so the default build is passive,
+   links cleanly, and reproduces what ships. The active suite stays an explicit,
+   unverified opt-in (see `MARAUDER.md`).
 
 ## Open notes (no change required)
 
@@ -98,11 +108,18 @@ ESP-IDF is available (see below).
 
 ## Reproducibility
 
-- ESP-IDF and `ufbt` are not installed on the audit host (`idf.py`/`ufbt` not
-  found), so the committed binaries were not rebuilt-and-diffed this pass. The
-  source cleanups above do not change behavior; rebuild with ESP-IDF v5.x
-  (`firmware/esp32_node/build_all.sh`, `IDF_PATH` set) and `ufbt`
-  (`firmware/flipper_app`) and compare SHAs when a build box is available.
+- **ESP32 artifacts rebuilt.** `esp32_a/b{,_bootloader,_merged}.bin` were rebuilt
+  from current source with ESP-IDF **v5.5.1** (`build_all.sh`, default/passive
+  config). Each image validates (`esptool image_info` → 6 segments, validation hash
+  valid) and is confirmed passive. The partition tables are byte-identical to the
+  previous commit (deterministic), so only the app/bootloader/merged images changed.
+- **SHA-256 of every artifact is recorded** in
+  `firmware/artifacts/SHA256SUMS.txt`. Regenerate with
+  `cd firmware/artifacts && sha256sum * > SHA256SUMS.txt` after any rebuild.
+- The Flipper `.fap` files were **not** rebuilt: their source (`flipper_app`,
+  `flipper_app_marauder`) was untouched by this work, and the committed `.fap` was
+  built against the Flipware fork; a stock-`ufbt` rebuild (verified here to still be
+  Target 7 / API 88.2) would only churn bytes with no source change.
 - The Flipper app `#include "protocol.h"` is a byte-identical copy of
   `firmware/common/protocol.h`; consider a symlink or an `fap_include_paths` entry
   so the two can't drift.

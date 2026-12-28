@@ -6,7 +6,9 @@
 #include "rf_survey.h"
 #include "uart_ota.h"
 #include "radio_coord.h"
+#ifdef CONFIG_ENABLE_WIFI_ATTACK
 #include "wifi_attack.h"
+#endif
 #include "nvs_flash.h"
 #include "esp_timer.h"
 #include "esp_log.h"
@@ -36,10 +38,12 @@ static void on_survey_line(const char* line) {
     ble_usb_bridge_send_text(line);
 }
 
+#ifdef CONFIG_ENABLE_WIFI_ATTACK
 static void on_attack_event(const char* line) {
     proto_uart_send_simple(NODE_FLIPPER, CMD_ATK_EVENT, 0, line, (uint16_t)strlen(line));
     ble_usb_bridge_send_text(line);
 }
+#endif
 
 static void on_client_line(const char* line) {
     if (!line || line[0] == '\0') return;
@@ -166,6 +170,7 @@ static void on_proto_frame(const proto_frame_t* f) {
         uart_ota_handle_frame(f);
         break;
     }
+#ifdef CONFIG_ENABLE_WIFI_ATTACK
     case CMD_ATK_ADD_TARGET: {
         if (f->len >= 7) {
             wifi_attack_add_target(f->payload[0], &f->payload[1]);
@@ -194,6 +199,7 @@ static void on_proto_frame(const proto_frame_t* f) {
                                (uint16_t)strlen(NODE_NAME_STR " attack stopped"));
         break;
     }
+#endif
     default:
         break;
     }
@@ -215,7 +221,9 @@ void app_main(void) {
     ESP_ERROR_CHECK(ble_usb_bridge_init(on_client_line));
     ESP_ERROR_CHECK(rf_survey_init(on_survey_line));
     ESP_ERROR_CHECK(radio_coord_init());
+#ifdef CONFIG_ENABLE_WIFI_ATTACK
     ESP_ERROR_CHECK(wifi_attack_init(on_attack_event));
+#endif
 
     ESP_LOGW(TAG, "%s v%s booted", NODE_NAME_STR, FW_VERSION_STR);
     proto_uart_send_log(NODE_NAME_STR " v" FW_VERSION_STR " ready");
