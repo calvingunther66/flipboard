@@ -9,39 +9,40 @@ Revision of `hardware/plan-lora-power/`. The perfboard now carries one Heltec-st
 - That LoRa board has a direct UART to both ESP32-S3 boards. A GPIO6 TX goes to LoRa GPIO5 RX, and LoRa GPIO4 TX goes to A GPIO7 RX. B GPIO6 TX goes to LoRa GPIO7 RX, and LoRa GPIO6 TX goes to B GPIO7 RX.
 - LoRa GPIO6 is J3 pin 17 and LoRa GPIO7 is J3 pin 18. Those are header pins, not the CP2102 USB serial pins GPIO43 and GPIO44.
 - A removable power jumper, JP1, joins the two 5 V nets. With JP1 on, Flipper pin 1 (5V) powers all three boards and no USB cable is used. With JP1 off, the USB-C cable into A powers A and B, and Flipper pin 1 powers only the LoRa board.
-- Positions are given in the perfboard's own holes, measured from the real board: 33 columns by 54 rows, rows lettered from the top. Earlier drawings of this plan used a 34-column grid and a side view that did not match how the board plugs in. Do not solder from those.
+- The perfboard's long edge now goes on the Flipper. On the short edge the lowest holes are too far in for the right-angle header to reach. Every position has changed, so do not solder from earlier drawings or notes.
+- The ground wire now uses A's right pin 22 and B's left pin 22, the GND pins that face the middle of the board. The other pin connections are unchanged.
 - One 915 MHz antenna is mounted. The second 915 MHz antenna is not mounted.
 - Firmware on each ESP32-S3 talks to the LoRa board on its own UART. The LoRa board runs a MeshCore wrapper, not stock Meshtastic or LoRaWAN.
 
 ## Board and placement
 
-Use the 9 × 15 cm double-sided perfboard, Amazon B08WJBS4HK. It lies flat, in line with the Flipper, extending from the Flipper's GPIO edge. The boards face the same way as the Flipper screen. It is 90 mm wide and 150 mm tall, 1.6 mm thick, on a 2.54 mm grid.
+Use the 9 × 15 cm double-sided perfboard, Amazon B08WJBS4HK. It lies flat, in line with the Flipper, with its **long edge** on the Flipper's GPIO edge. The boards face the same way as the Flipper screen. It is 150 mm wide and 90 mm tall this way, 1.6 mm thick, on a 2.54 mm grid of 54 × 33 holes.
 
 Look at the component side with the Flipper edge at the bottom. Pin 1 (5V) is on the left, and pin 18 (GND) is on the right. The Flipper's own printed labels confirm that with the screen facing you.
 
 ### How holes are named
 
-- Columns: 1 to 33, counted from the left on the component side. From the solder side, column 1 is on the right.
-- Rows: the letters printed on the board, from the top. They run A to Z, A to Z again, then A and B. This plan writes them as "1st A" to "1st Z", "2nd A" to "2nd Z", "3rd A" and "3rd B".
-- 3rd B is the lowest row of holes, on the Flipper side. Check that the bottom row on your board is a B before placing anything.
+- Letters name the 54 columns. Seen from the component side they run **right to left**: A to Z, A to Z again, then A and B. This plan writes them as "1st A" to "1st Z", "2nd A" to "2nd Z", "3rd A" and "3rd B". 1st A is the far right column and 3rd B is the far left.
+- Numbers name the 33 rows, counted up from the Flipper edge. Row 1 is next to the Flipper. Count them; they may not match anything printed on the board.
+- From the solder side, with the board turned over left to right, the letters run left to right.
 - The bars along the two short edges are solid pads, not holes.
 
 ### Positions
 
-| Part | Columns | Rows | Direction |
+| Part | Letters | Rows | Direction |
 |---|---|---|---|
-| ESP32-S3 A | 3 and 12 | 1st T to 2nd O | USB-C down, toward the Flipper |
-| ESP32-S3 B | 22 and 31 | 1st T to 2nd O | USB-C down, toward the Flipper |
-| LoRa32 V3 | 8 to 25 | J3 on 1st D, J2 on 1st M | USB-C left |
-| Flipper pins 1 to 8 | 5 to 12 | 3rd B | pin 1 at column 5 |
-| Flipper pins 9 to 18 | 19 to 28 | 3rd B | pin 18 at column 28 |
-| JP1 power jumper | 17 and 18 | 2nd S | pin 1 at column 17 |
+| ESP32-S3 A | 3rd B and 2nd S | 12 to 33 | USB-C down, antenna up |
+| ESP32-S3 B | 1st J and 1st A | 12 to 33 | USB-C down, antenna up |
+| LoRa32 V3 | 2nd J (left end) to 1st S (right end) | J3 on 25, J2 on 16 | USB-C left |
+| Flipper pins 1 to 8 | 2nd N to 2nd G | 1 | pin 1 in 2nd N |
+| Flipper pins 9 to 18 | 1st Z to 1st Q | 1 | pin 18 in 1st Q |
+| JP1 power jumper | 2nd I and 2nd H | 9 | pin 1 in 2nd I |
 
-### Test-fit the Flipper header first
+A is at the left end and B at the right end. The LoRa board is between them, above the middle of the Flipper.
 
-The lowest holes are about 7.7 mm above the board edge. A common right-angle header may not reach far enough into the Flipper from there. Before soldering anything, plug the headers into the Flipper, push their short legs through 3rd B, and check that the pins still seat fully.
+### Why the long edge
 
-If they fall short, cut off the strip of solid pads along the bottom edge, about 2 mm below the 3rd B holes. Nothing else in this layout changes. This fit has not been confirmed yet.
+Row 1 is about 4.4 mm from the long edge. On the short edge the nearest holes are about 7.7 mm in, and the right-angle header does not reach far enough into the Flipper from there.
 
 ### OLED orientation
 
@@ -62,15 +63,21 @@ A 90° counter-clockwise turn from USB-C up puts USB-C on the left.
 - LoRa GPIO6 is J3 pin 17 and GPIO7 is J3 pin 18, the next two pins on that same top row.
 - LoRa 5V is J2 pin 2 and LoRa GND is J2 pin 1, on the bottom row toward the left.
 
-With JP1 off, the USB-C plug on A points down toward the Flipper. A right-angle cable is easiest there. The LoRa USB-C faces left and is used only to flash that board.
+With JP1 off, the USB-C plug on A points down, to the left of the Flipper's sloping corner. By the drawing there is room for a straight plug, but check it with your cable. The LoRa USB-C faces left and is used only to flash that board.
 
 ## Antenna routing
 
-The two 2.4 GHz SMA connectors go at the top corners. Each ESP32 antenna cable leaves its antenna end toward the outer edge and runs up that edge.
+All three antenna connectors go along the top edge, held by zip ties. The board has no slots for the ties, so enlarge these holes just enough, in rows 31 and 33:
 
-One 915 MHz antenna goes at the top centre, around column 17. It is much longer than the 2.4 GHz antennas, so the centre balances it and keeps it away from them. The board has no slots for zip ties. Enlarge the holes at columns 15 and 19, rows 1st A and 1st C, just enough for the ties, and tie the connector body down in two places. Mount the 2.4 GHz connectors the same way.
+| Antenna | Centre | Holes |
+|---|---|---|
+| 2.4 GHz for A | 2nd O | 2nd Q and 2nd M |
+| 915 MHz for LoRa | 2nd B | 2nd D and 1st Z |
+| 2.4 GHz for B | 1st N | 1st P and 1st L |
 
-The LoRa antenna socket is on the right end of that board. Leave slack in the thin cable so the socket carries no weight. Unscrew the long antenna before carrying the assembly, because it levers on the Flipper header.
+Tie each connector body down in two places. Dry-fit the connectors first, because their size has not been measured.
+
+The LoRa antenna socket is on the right end of that board. Leave slack in the thin cables so the small sockets carry no weight. The 915 MHz antenna is much longer than the others. Unscrew it before carrying the assembly, because it levers on the Flipper header.
 
 Do not power the LoRa board until its antenna is connected. The second 915 MHz antenna from the two-board set is not mounted.
 
@@ -122,7 +129,7 @@ Solder 22 AWG solid-core insulated wire point to point on the solder side. Wire 
 
 | From | To | Status |
 |---|---|---|
-| Flipper GND pins 8, 11, and 18 | ESP32-S3 A GND and ESP32-S3 B GND | Unchanged |
+| Flipper GND pins 8, 11, and 18 | ESP32-S3 A GND, module right pin 22, and ESP32-S3 B GND, module left pin 22 | Different GND pins, same net |
 | Flipper TX, pin 13 | ESP32-S3 A GPIO16, module left header pin 9 | Unchanged |
 | ESP32-S3 A GPIO15, module left header pin 8 | Flipper RX, pin 14 | Unchanged |
 | ESP32-S3 A GPIO1, module right header pin 4 | ESP32-S3 B GPIO18, module left header pin 11 | Unchanged |
@@ -132,8 +139,8 @@ Solder 22 AWG solid-core insulated wire point to point on the solder side. Wire 
 | ESP32-S3 B GPIO6, module left header pin 6 | LoRa GPIO7, J3 pin 18 | Added, B to LoRa |
 | LoRa GPIO6, J3 pin 17 | ESP32-S3 B GPIO7, module left header pin 7 | Added, LoRa to B |
 | Ground bus | LoRa GND, J2 pin 1 | One LoRa ground |
-| Flipper pin 1, 5V | JP1 pin 1 (column 17, 2nd S), then LoRa 5V, J2 pin 2 | Now passes through JP1 pin 1 |
-| ESP32-S3 A 5V, module left pin 21 | JP1 pin 2 (column 18, 2nd S), then ESP32-S3 B 5V, module left pin 21 | Now passes through JP1 pin 2 |
+| Flipper pin 1, 5V | JP1 pin 1 (2nd I, row 9), then LoRa 5V, J2 pin 2 | Now passes through JP1 pin 1 |
+| ESP32-S3 A 5V, module left pin 21 | JP1 pin 2 (2nd H, row 9), then ESP32-S3 B 5V, module left pin 21 | Now passes through JP1 pin 2 |
 | Flipper pin 9, 3V3 | Not connected | Unchanged |
 
 The logical links:
@@ -145,7 +152,7 @@ The logical links:
 
 A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth or USB sends text on B's own UART to the LoRa board. The MeshCore wrapper sends received LoRa text to both ESP32 boards. A forwards that text to the Flipper. B shows it on a phone or computer connected to B, and does not send a second copy to the Flipper.
 
-The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. Column 1 is on the right. It lists the holes for every wire.
+The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. From that side the letters run left to right. It lists the holes for every wire.
 
 Where two insulated wires cross on that drawing, they do not join. Coloured dots, G dots and the small black dots are solder joints.
 
@@ -165,10 +172,10 @@ Both ESP32 boards open a LoRa UART on GPIO6 TX and GPIO7 RX.
 
 ## Build steps
 
-1. Test-fit the Flipper header as described above. Check that pin 1 is on the left. Solder it with the Flipper unplugged from the board.
-2. Seat each board in its female headers, check that both rows line up with the holes, then solder the headers: four 22-pin strips for the ESP32-S3 boards and two 18-pin strips for the LoRa board.
-3. Solder header pins onto the LoRa board. Only J3 pins 15 to 18 and J2 pins 1 and 2 are needed. Add J3 pins 1, 2, 8 and 9 and J2 pins 8, 9, 17 and 18 to hold the board. Leave out any pins under the display ribbon, so none press on it.
-4. Solder a 2-pin male header at JP1, columns 17 and 18, row 2nd S, on the component side.
+1. Check that both header strips seat fully in the Flipper with their legs in row 1, and that pin 1 is on the left. Solder them with the Flipper unplugged from the board.
+2. Solder header pins onto the LoRa board. Only J3 pins 15 to 18 and J2 pins 1 and 2 are needed. Add J3 pins 1, 2, 8 and 9 and J2 pins 8, 9, 17 and 18 to hold the board. Leave out any pins under the display ribbon, so none press on it.
+3. Push the female headers onto each board's pins, set them in the holes, check that both rows line up, then solder the headers: four 22-pin strips for the ESP32-S3 boards and two 18-pin strips for the LoRa board.
+4. Solder a 2-pin male header at JP1, 2nd I and 2nd H, row 9, on the component side.
 5. Solder the signal, ground and power wires on the solder side.
 6. Mount the antennas.
 7. Flash each board over USB before seating it.

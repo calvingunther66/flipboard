@@ -84,8 +84,8 @@ def esp(x0, title, sub, used):
         d.text((x1-16, yy), f"{right_pins[i]}   R{i+1}", font=font(17, ru), fill="#111" if ru else "#4b5563", anchor="rm")
     return pos, x0, x1, y1
 
-usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#ea580c", ("L", 22): "#f3f4f6"}
-usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#ea580c", ("R", 21): "#f3f4f6"}
+usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#ea580c", ("R", 22): "#f3f4f6"}
+usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#ea580c", ("L", 22): "#f3f4f6"}
 posA, ax0, ax1, ay1 = esp(520, "ESP32-S3 A", "Flipper link, link to B, and link to the one LoRa board", usedA)
 posB, bx0, bx1, by1 = esp(1220, "ESP32-S3 B", "Link to A, passive survey, and direct link to the LoRa board.", usedB)
 
@@ -193,7 +193,7 @@ d.rounded_rectangle((j1-15, jy-14, j2x+15, jy+14), radius=5, outline="#111", wid
 d.line((j1, jy, j2x, jy), fill="#111", width=3)
 for x, c in ((j1, C_P5), (j2x, C_PAB)):
     d.ellipse((x-8, jy-8, x+8, jy+8), fill=c, outline="#111")
-d.text((j2x+54, jy), "JP1 jumper. ON: Flipper powers all. OFF: USB-C on A.", font=font(14, True), fill="#111", anchor="lm")
+d.text((j2x+54, jy), "JP1. ON: Flipper powers all. OFF: USB-C on A.", font=font(14, True), fill="#111", anchor="lm")
 
 # Ground
 gy = lay1 + 46
@@ -202,18 +202,17 @@ for n in (8, 11, 18):
     wire([(fx1+7, yy), (fx1+26, yy)], C_GND, 4)
 wire([(fx1+26, pin_y[8]), (fx1+26, gy)], C_GND, 5)
 
-# A ground L22 is bottom of left header, USB end. Drop left.
-px, py = posA[("L", 22)]
-wire([(px-8, py), (430, py), (430, gy)], C_GND, 4)
-# B ground R21 right side
-qx, qy = posB[("R", 21)]
-wire([(qx+8, qy), (bx1+90, qy), (bx1+90, gy)], C_GND, 4)
+# A ground R22 and B ground L22: the USB-end pins that face each other
+px, py = posA[("R", 22)]
+wire([(px+8, py), (ax1+20, py), (ax1+20, gy)], C_GND, 4)
+qx, qy = posB[("L", 22)]
+wire([(qx-8, qy), (bx0-14, qy), (bx0-14, gy)], C_GND, 4)
 
 # LoRa ground: J2 pin 1
 gx, gyy = posLA[("J2", 1)]
 wire([(gx-8, gyy), (lax0-14, gyy), (lax0-14, gy)], C_GND, 4)
-wire([(fx1+26, gy), (bx1+90, gy)], C_GND, 6)
-d.text((1400, gy+12), "COMMON GROUND — Flipper GND 8, 11, 18 · ESP32-S3 A GND L22 · ESP32-S3 B GND R21 · LoRa GND J2-1", font=font(18, True), fill=C_GND, anchor="ma")
+wire([(fx1+26, gy), (bx0-14, gy)], C_GND, 6)
+d.text((1400, gy+12), "COMMON GROUND — Flipper GND 8, 11, 18 · ESP32-S3 A GND R22 · ESP32-S3 B GND L22 · LoRa GND J2-1", font=font(18, True), fill=C_GND, anchor="ma")
 d.text((1400, gy+40), "Any GND pin on a board is the same net. The LoRa board uses J2 pin 1 for ground.", font=font(16), fill="#444", anchor="ma")
 
 # right notes
