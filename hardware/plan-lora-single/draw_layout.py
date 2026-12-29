@@ -20,7 +20,7 @@ J3=["GND","3V3","3V3","37","46","45","42","41","40","39","38","1","2","3","4","5
 J2=["GND","5V","Ve","Ve","44","43","RST","0","36","35","34","33","47","48","26","21","20","19"]
 FL=["5V","PA7","PA6","PA4","PB3","PB2","PC3","GND","3V3","SWC","GND","SIO","TX","RX","PC1","PC0","PB14","GND"]
 AC,BC=1,45            # left pin column of each ESP32
-LC,LTOP,LBOT=19,25,16 # LoRa: first column, J3 row, J2 row
+LC,LTOP,LBOT=19,25,17 # LoRa: first column, J3 row, J2 row (as built)
 FC=15                 # Flipper pin 1
 pins={}
 for b,c in (("A",AC),("B",BC)):
@@ -28,9 +28,11 @@ for b,c in (("A",AC),("B",BC)):
 for i in range(18): pins["LoRa","J2",i+1]=(LC+i,LBOT,J2[i]); pins["LoRa","J3",i+1]=(LC+i,LTOP,J3[i])
 for n in range(1,19): pins["F","",n]=(FC-1+n+(0 if n<=8 else 6),1,FL[n-1])
 pins["JP","",1]=(20,9,"5V"); pins["JP","",2]=(21,9,"5V")
+# The cut strips, as built: legs with no board pin in them, and the one board pin with no leg
+SPARE=[(18,17),(45,11),(45,10)]; NOLEG=("A","L",22)
 P=lambda b,h,n: pins[b,h,n][:2]
 W=[ # number, colour, text, pins touched (key, label), route
-(1,"#dc2626","Flipper pin 1 (5V), JP1-1, LoRa 5V",[("F","",1,"5V"),("JP","",1,"5V"),("LoRa","J2",2,"5V")],[(15,1),(15,2),(20,2),(20,9),(20,16)]),
+(1,"#dc2626","Flipper pin 1 (5V), JP1-1, LoRa 5V",[("F","",1,"5V"),("JP","",1,"5V"),("LoRa","J2",2,"5V")],[(15,1),(15,2),(20,2),(20,9),(20,17)]),
 (2,"#ea580c","A 5V, JP1-2, B 5V",[("A","L",21,"5V"),("JP","",2,"5V"),("B","L",21,"5V")],[(1,13),(1.5,12.5),(11.5,12.5),(11.5,8),(21,8),(21,9),(21,10),(44,10),(44,13),(45,13)]),
 (3,"#d97706","Flipper pin 13 (TX) to A GPIO16",[("F","",13,"TX"),("A","L",9,"16")],[(33,1),(33,5),(13,5),(13,24.5),(1.5,24.5),(1,25)]),
 (4,"#2563eb","A GPIO15 to Flipper pin 14 (RX)",[("A","L",8,"15"),("F","",14,"RX")],[(1,26),(1.5,25.5),(14,25.5),(14,6.5),(34,6.5),(34,1)]),
@@ -42,7 +44,7 @@ W=[ # number, colour, text, pins touched (key, label), route
 (10,"#65a30d","LoRa GPIO6 to B GPIO7",[("LoRa","J3",17,"6"),("B","L",7,"7")],[(35,25),(35,26.5),(44.5,26.5),(45,27)]),
 ]
 GND=[("F","",8),("F","",11),("F","",18),("A","R",22),("B","L",22),("LoRa","J2",1)]
-GR=[[(10,12),(10,3),(45,3),(45,12)],[(22,1),(22,3)],[(31,1),(31,3)],[(38,1),(38,3)],[(19,16),(18,15),(18,3)]]
+GR=[[(10,12),(10,3),(46,3),(46,11),(45,12)],[(22,1),(22,3)],[(31,1),(31,3)],[(38,1),(38,3)],[(19,17),(18,16),(18,3)]]
 GJ=[(18,3),(22,3),(31,3),(38,3)]
 for n,c,t,e,r in W:
     assert P(*e[0][:3])==r[0] and P(*e[-1][:3])==r[-1],n
@@ -55,7 +57,7 @@ def on(p,a,b): return min(a[0],b[0])<=p[0]<=max(a[0],b[0]) and min(a[1],b[1])<=p
 for own,rs in [({P(*k[:3]) for k in e},[r]) for n,c,t,e,r in W]+[({P(*k) for k in GND},GR)]:
     for r in rs:
         for a,b in zip(r,r[1:]):
-            for p in sp: assert p in own or not on(p,a,b),(own,p)
+            for p in sp+SPARE: assert p in own or not on(p,a,b),(own,p)
 ORD=("1st","2nd","3rd"); BAND=("#1d4ed8","#b45309","#7e22ce")
 def cl(c): t=c-1; return chr(65+t%26),t//26
 def cn(c): a,b=cl(c); return f"{ORD[b]} {a}"
@@ -110,7 +112,7 @@ x0,x1=X(LC)-2.7*mm,X(LC+17)+2.0*mm; y0,y1=Y(LTOP)-1.32*mm,Y(LBOT)+1.32*mm; m=(LT
 d.polygon([(x1,Y(m+2.1)),(x1+S*.9,Y(m+1.2)),(x1+S*.9,Y(m-1.7)),(x1,Y(m-2.5))],fill="#f4f4f5",outline="#fde68a")
 d.rounded_rectangle((x0,y0,x1,y1),10,fill="#f4f4f5",outline="#b45309",width=4)
 d.rounded_rectangle((x0-10,Y(m+1.7),x0+S*2.8,Y(m-1.7)),6,fill="#9ca3af",outline="#374151"); d.text((x0+S*1.3,Y(m)),"USB-C",font=ft(17,True),fill="#111",anchor="mm")
-d.rectangle((X(LC+4.7),Y(m+3.4),X(LC+17.3),Y(m-3.3)),fill="#0b1220")
+d.rectangle((X(LC+4.7),Y(m+2.8),X(LC+17.3),Y(m-2.8)),fill="#0b1220")
 for dy,s,n,c in ((1.2,"LoRa32 V3 screen",26,"#93c5fd"),(-.1,f"{cn(LC)} to {cn(LC+17)}",21,"white"),(-1.1,f"rows {LBOT} and {LTOP}",21,"white")): d.text((X(LC+11),Y(m+dy)),s,font=ft(n,True),fill=c,anchor="mm")
 ux,uy=x1+S*.45,Y(m-.25); d.ellipse((ux-11,uy-11,ux+11,uy+11),fill="#e0a81c",outline="#111",width=2)
 for i in range(1,19):
@@ -137,7 +139,7 @@ for i,t in enumerate(("Numbered dots match the wire list on the wiring drawing. 
 im.save(OUT/"layout-top.png")
 
 # ---------- back
-im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Coloured, G and small black dots are joints."],860)
+im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Coloured, G and small black dots are joints. Grey X: spare leg, leave empty."],860)
 def dash(x0,y0,x1,y1,t,ty):
     for a,b,c,e in ((x0,y0,x1,y0),(x1,y0,x1,y1),(x1,y1,x0,y1),(x0,y1,x0,y0)):
         n=int(max(abs(c-a),abs(e-b))/14)
@@ -150,7 +152,9 @@ for r in GR: ln(r,"#111111")
 for n,c,t,e,r in W: ln(r,c)
 for c,r in GJ: d.ellipse((X(c)-9,Y(r)-9,X(c)+9,Y(r)+9),fill="#111")
 def tag(x,y,s,a="mm"): d.text((x,y),s,font=ft(17,True),fill="white",anchor=a,stroke_width=4,stroke_fill="#14392a")
+for c,r in SPARE: x,y=X(c),Y(r); d.ellipse((x-10,y-10,x+10,y+10),fill="#6b7280",outline="white",width=2); d.line((x-6,y-6,x+6,y+6),fill="white",width=3); d.line((x-6,y+6,x+6,y-6),fill="white",width=3)
 for k,(c,r,l) in pins.items():
+    if k==NOLEG: continue
     pin(d,X(c),Y(r),k); b,h,i=k
     if k not in used or b in ("F","JP"): continue
     if b=="LoRa": tag(X(c),Y(r)+(26 if h=="J3" else -28),l)

@@ -49,7 +49,7 @@
 <tr class="odd">
 <td>LoRa32 V3</td>
 <td>1st S (left end) to 2nd J (right end)</td>
-<td>J3 on 25, J2 on 16</td>
+<td>J3 on 25, J2 on 17</td>
 <td>USB-C left</td>
 </tr>
 <tr class="even">
@@ -72,6 +72,12 @@
 </tr>
 </tbody>
 </table>
+<p>Read from a photo of the board after the sockets were soldered, three strips are not exactly the length of their board. Find a leg by its letter and row, not by counting from the end of the strip:</p>
+<ul>
+<li>The lower LoRa strip is on row 17, not row 16 as first planned. It has a spare hole at its left end, in 1st R. LoRa pin 1 (GND) is in 1st S.</li>
+<li>The strip in 2nd S has two spare holes at the bottom, rows 11 and 10.</li>
+<li>The strip in 1st A ends at row 13, so ESP32-S3 A's left pin 22 (GND) has no socket. Nothing is wired to that pin.</li>
+</ul>
 <p>A is at the left end and B at the right end. The LoRa board is between them, above the middle of the Flipper.</p>
 <h3 id="why-the-long-edge">Why the long edge</h3>
 <p>Row 1 is about 4.4 mm from the long edge. On the short edge the nearest holes are about 7.7 mm in, and the right-angle header does not reach far enough into the Flipper from there.</p>

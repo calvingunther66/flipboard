@@ -33,10 +33,16 @@ Look at the component side with the Flipper edge at the bottom. Pin 1 (5V) is on
 |---|---|---|---|
 | ESP32-S3 A | 1st A and 1st J | 12 to 33 | USB-C down, antenna up |
 | ESP32-S3 B | 2nd S and 3rd B | 12 to 33 | USB-C down, antenna up |
-| LoRa32 V3 | 1st S (left end) to 2nd J (right end) | J3 on 25, J2 on 16 | USB-C left |
+| LoRa32 V3 | 1st S (left end) to 2nd J (right end) | J3 on 25, J2 on 17 | USB-C left |
 | Flipper pins 1 to 8 | 1st O to 1st V | 1 | pin 1 in 1st O |
 | Flipper pins 9 to 18 | 2nd C to 2nd L | 1 | pin 18 in 2nd L |
 | JP1 power jumper | 1st T and 1st U | 9 | pin 1 in 1st T |
+
+Read from a photo of the board after the sockets were soldered, three strips are not exactly the length of their board. Find a leg by its letter and row, not by counting from the end of the strip:
+
+- The lower LoRa strip is on row 17, not row 16 as first planned. It has a spare hole at its left end, in 1st R. LoRa pin 1 (GND) is in 1st S.
+- The strip in 2nd S has two spare holes at the bottom, rows 11 and 10.
+- The strip in 1st A ends at row 13, so ESP32-S3 A's left pin 22 (GND) has no socket. Nothing is wired to that pin.
 
 A is at the left end and B at the right end. The LoRa board is between them, above the middle of the Flipper.
 
