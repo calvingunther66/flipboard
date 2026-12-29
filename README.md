@@ -4,7 +4,7 @@ Flipper Zero perfboard with two Lonely Binary ESP32-S3 boards and one LoRa32 V3 
 
 ## Hardware
 
-The current wiring plan is `hardware/plan-lora-single/`. It keeps the ESP32-S3 boards turned so their USB-C ends face the Flipper, uses one USB-C power cable on ESP32-S3 A, powers ESP32-S3 B from A's 5V pin, and powers the one LoRa board from Flipper pin 1 (5 V). The LoRa board is laid horizontally, USB-C on the left, so its OLED reads left to right, and it is wired to both ESP32-S3 boards: A GPIO6/GPIO7 to LoRa GPIO5/GPIO4, and B GPIO6/GPIO7 to LoRa GPIO7/GPIO6. One 915 MHz antenna is mounted.
+The current wiring plan is `hardware/plan-lora-single/`. It keeps the ESP32-S3 boards turned so their USB-C ends face the Flipper, and has a removable power jumper, JP1. With JP1 on, Flipper pin 1 (5 V) powers all three boards with no USB cable. With JP1 off, a USB-C cable into ESP32-S3 A powers A and B, and Flipper pin 1 powers only the LoRa board. Take JP1 off before plugging USB into any board on the perfboard. The LoRa board is laid horizontally, USB-C on the left, so its OLED reads left to right, and it is wired to both ESP32-S3 boards: A GPIO6/GPIO7 to LoRa GPIO5/GPIO4, and B GPIO6/GPIO7 to LoRa GPIO7/GPIO6. One 915 MHz antenna is mounted.
 
 Earlier revisions are kept for reference:
 

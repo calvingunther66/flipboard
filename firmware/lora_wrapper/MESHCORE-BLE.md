@@ -189,7 +189,7 @@ ESP32 BLE uses the Bluedroid stack, not NimBLE, and it allocates more at run tim
 
 ## 6. Chip / wiring note
 
-No wiring changes. The LoRa board keeps the same UART pins:
+No signal wiring changes. The LoRa board keeps the same UART pins:
 `A GPIO6/7 ↔ LoRa GPIO5/4`, `B GPIO6/7 ↔ LoRa GPIO7/6`, LoRa 5V from Flipper
 pin 1, per `hardware/plan-lora-single/`. BLE needs no pins — it uses the
 LoRa board's own 2.4 GHz radio and antenna.

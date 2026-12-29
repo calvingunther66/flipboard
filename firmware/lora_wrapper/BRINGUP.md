@@ -13,15 +13,16 @@
 | UART links to the real ESP32 boards | **Unverified** |
 | BLE, LoRa and both UARTs together | **Unverified** |
 
-Wiring is unchanged: follow `hardware/plan-lora-single/`.
+Signal wiring is unchanged: follow `hardware/plan-lora-single/`. Do this bring-up with the
+power jumper JP1 off. Try JP1 on only after everything below works.
 
 You need a second MeshCore node on the same radio settings for steps 4 to 7.
 
 ## 1. Flash
 
 1. Connect the 915 MHz antenna. Never let this board transmit without it.
-2. Disconnect the LoRa board's 5V wire from Flipper pin 1. Do not power it from USB and
-   the Flipper together.
+2. Lift the LoRa board out of its socket. Do not power it from USB and the Flipper
+   together.
 3. Connect the LoRa board's own USB-C to a computer and flash:
 
    ```bash
@@ -53,8 +54,8 @@ If pairing fails after a reflash, forget the device in the phone's Bluetooth set
 
 ## 3. Connect the Flipper side
 
-1. Unplug the LoRa board's USB-C. Reconnect its 5V wire to Flipper pin 1.
-2. Power A over its USB-C. If the Flipper is on battery, turn on 5V on GPIO.
+1. Unplug the LoRa board's USB-C and seat it in its socket.
+2. With JP1 off, power A over its USB-C. If the Flipper is on battery, turn on 5V on GPIO.
 3. Open LoRa RF Suite on the Flipper, then **Live Inbox / Log**.
 
 - [ ] The LoRa board boots from Flipper power and stays up when it transmits. If it
@@ -131,5 +132,6 @@ On its own USB port at 115200, the LoRa board prints `TAP: mirror N bytes` and
 `TAP: inject from node N, ...`, never the message text. If the port shows `TAP: mirror`
 but the Flipper stays blank, the fault is on the UART link or in A, not in the radio.
 
-To read it while the Flipper is connected, power the LoRa board from its USB-C with the
-Flipper's 5V wire off and the grounds still joined.
+To read it while the Flipper is connected, take JP1 off, turn off 5V on GPIO on the Flipper
+with its own USB unplugged, then power the LoRa board from its USB-C. The Flipper must not
+feed pin 1 while that cable is in.
