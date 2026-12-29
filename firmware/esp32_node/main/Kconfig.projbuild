@@ -20,4 +20,13 @@ config DEFAULT_LORA_BAUD
     int "Default LoRa UART baud rate"
     default 38400
 
+config ENABLE_WIFI_ATTACK
+    bool "Compile in the active 2.4 GHz suite (ESP32 Marauder: deauth/beacon/probe/PMKID)"
+    default n
+    help
+        Off by default: the shipped firmware is passive survey + LoRa only, and the
+        attack object (wifi_attack.c) is excluded from the build. Enable only to build
+        the active suite for networks you own or are explicitly authorized to test.
+        See MARAUDER.md. The active build is unverified on ESP-IDF v5.x.
+
 endmenu

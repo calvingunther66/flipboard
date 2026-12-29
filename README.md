@@ -8,6 +8,7 @@ The current wiring plan is `hardware/plan-lora-single/`. It keeps the ESP32-S3 b
 
 Earlier revisions are kept for reference:
 
+- `hardware/BENCH.md`: temporary DuPont-jumper rig to run test firmware (Flipper + two ESP32-S3, no LoRa/perfboard) before soldering
 - `hardware/plan/`: original two ESP32-S3 plan
 - `hardware/plan-lora/`: both LoRa32 V3 boards added
 - `hardware/plan-lora-inverted/`: ESP32-S3 boards turned 180 degrees
@@ -27,14 +28,20 @@ Pin map used by the firmware, matching `hardware/plan-lora-single/`:
 
 There is one LoRa node, running the MeshCore wrapper. Both ESP32-S3 boards start a LoRa UART. Text from B, over Bluetooth or USB, goes to the LoRa board on B's own link. Received LoRa text is sent by the wrapper to both ESP32 boards. A forwards it to the Flipper. B shows it locally and does not send a second copy to the Flipper. The `/lora a|b` selector is removed. The Flipper app has one "Text via LoRa" item and one set of LoRa modes.
 
-The base 2.4 GHz firmware is passive Wi-Fi and Bluetooth scanning only. An optional
-**active suite** (deauth / beacon / probe / PMKID), adapted from ESP32 Marauder (MIT),
-can be built in and driven by a separate Flipper app — see `MARAUDER.md`. Use the active
-features only on networks you own or are authorized to test.
+The base 2.4 GHz firmware is passive Wi-Fi and Bluetooth scanning only. On top of the
+survey it adds a **passive tracker / locator**: discover nearby APs, client stations or
+BLE devices, pick one, and let both ESP32 boards guide you toward it with a live RSSI
+meter, peak-hold, warmer/colder and an A-vs-B antenna "lean" hint — all receive-only, no
+transmitting. See `TRACKER.md`.
+
+An optional **active suite** (deauth / beacon / probe / PMKID), adapted from ESP32
+Marauder (MIT), can be built in and driven by a separate Flipper app — it is compiled out
+by default (`CONFIG_ENABLE_WIFI_ATTACK`); see `MARAUDER.md`. Use the active features only
+on networks you own or are authorized to test.
 
 Built images are in `firmware/artifacts/`:
 
-- `lora_rf_suite.fap`: copy to `SD:/apps/GPIO/lora_rf_suite.fap` (passive survey + LoRa)
+- `lora_rf_suite.fap`: copy to `SD:/apps/GPIO/lora_rf_suite.fap` (passive survey + tracker/locator + LoRa)
 - `marauder_rf.fap`: copy to `SD:/apps/GPIO/marauder_rf.fap` (active 2.4 GHz suite; see `MARAUDER.md`)
 - `esp32_a_merged.bin` and `esp32_b_merged.bin`: first flash over USB-C at offset `0x0`
 - `esp32_a.bin` and `esp32_b.bin`: later updates from the Flipper app over UART, after that first USB flash

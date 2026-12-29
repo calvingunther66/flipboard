@@ -31,7 +31,13 @@ rewiring vs `hardware/plan-lora-power/`.
 
 ## Usage
 
-1. Build + flash the dual-ESP firmware as before (the attack module is compiled in).
+1. The active suite is **off by default** — the shipped firmware and
+   `firmware/artifacts/esp32_*.bin` are passive survey + LoRa only, with the attack
+   object excluded from the build. To compile it in, enable
+   `CONFIG_ENABLE_WIFI_ATTACK` in the node's menuconfig and rebuild/flash. That build
+   is **unverified on ESP-IDF v5.x** (the raw-TX unlock collides with `libnet80211.a`
+   at link; expect to resolve that before it builds). Only enable and transmit on
+   networks you own or are explicitly authorized to test.
 2. Copy `firmware/artifacts/marauder_rf.fap` to `SD:/apps/GPIO/` (alongside
    `lora_rf_suite.fap`).
 3. **Marauder RF** → *Scan APs (passive)* → *Targets* (press OK to toggle) → *Attacks*.
@@ -45,7 +51,9 @@ rewiring vs `hardware/plan-lora-power/`.
   cd firmware/flipper_app_marauder && ufbt      # -> dist/marauder_rf.fap
   ```
   (`protocol.h` is copied beside the source; this SDK rejects `fap_include_paths`.)
-- **ESP32 module** — part of `firmware/esp32_node`; `build_all.sh` (needs ESP-IDF v5.x).
+- **ESP32 module** — part of `firmware/esp32_node`; excluded from the default build.
+  Enable `CONFIG_ENABLE_WIFI_ATTACK` to compile `wifi_attack.c` in (needs ESP-IDF
+  v5.x; unverified — the raw-TX unlock collides with `libnet80211.a` at link on v5.5.x).
 
 ## Provenance / license
 

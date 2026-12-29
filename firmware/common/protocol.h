@@ -47,6 +47,14 @@ typedef enum {
      * These frames never command the stock LoRa firmware. */
     CMD_RADIO_HOLD     = 0x60, /* payload: actor(1) + action(1) + hold_ms LE(2) + flags(1) */
     CMD_RADIO_RESUME   = 0x61, /* payload: actor(1) + action(1); release a hold early */
+
+    /* Passive tracker / locator (receive-only; no transmit, no attack frames).
+     * See firmware/TRACKER.md. */
+    CMD_TRACK_SET_TARGET = 0x70, /* Flipper->ESP: kind(1) channel(1) mac(6) */
+    CMD_TRACK_START      = 0x71, /* Flipper->ESP: mode(1) (rf_track_mode_t) */
+    CMD_TRACK_STOP       = 0x72, /* Flipper->ESP: stop tracker, restore idle */
+    CMD_TRACK_UPDATE     = 0x73, /* ESP->Flipper: board(1) rssi(1 int8) peak(1 int8) pps(1) age_ms LE(2) */
+    CMD_TRACK_FOUND      = 0x74, /* ESP->Flipper: kind(1) channel(1) rssi(1 int8) mac(6) name(rest, <=24) */
 } proto_cmd_t;
 
 typedef enum {
@@ -68,6 +76,23 @@ typedef enum {
     SCAN_MODE_BLE         = 2,
     SCAN_MODE_DUAL        = 3,
 } rf_scan_mode_t;
+
+/* Passive tracker target kinds and modes. All receive-only. */
+typedef enum {
+    TRACK_KIND_WIFI_AP  = 0, /* match a BSSID */
+    TRACK_KIND_WIFI_STA = 1, /* match a client station MAC */
+    TRACK_KIND_BLE      = 2, /* match a BLE advertiser MAC */
+} rf_track_kind_t;
+
+typedef enum {
+    TRACK_MODE_LOCATE   = 0, /* lock to the set target and report live RSSI */
+    TRACK_MODE_FIND_AP  = 1, /* discover nearby APs (for picking a target) */
+    TRACK_MODE_FIND_STA = 2, /* discover client devices via passive promiscuous sniff */
+    TRACK_MODE_FIND_BLE = 3, /* discover BLE advertisers */
+    TRACK_MODE_CHAN_ACT = 4, /* per-channel activity monitor */
+} rf_track_mode_t;
+
+#define TRACK_NAME_MAX 24
 
 #define ATK_MAX_TARGETS 16
 

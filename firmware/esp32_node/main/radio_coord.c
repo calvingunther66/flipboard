@@ -2,6 +2,7 @@
 #include "board_pins.h"
 #include "proto_uart.h"
 #include "rf_survey.h"
+#include "rf_tracker.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -28,6 +29,7 @@ static void apply_pause(bool paused) {
     if (s_paused == paused) return;
     s_paused = paused;
     rf_survey_set_coord_pause(paused);
+    rf_tracker_set_coord_pause(paused);
 }
 
 static void extend_hold(uint16_t hold_ms) {
