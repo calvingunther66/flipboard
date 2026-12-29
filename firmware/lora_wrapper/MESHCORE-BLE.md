@@ -4,23 +4,24 @@ Design for making the one LoRa32 V3 board serve the **official MeshCore phone
 app over BLE** *and* our **Flipper / ESP32 system over the wired UART links** at
 the same time, from one MeshCore Companion Radio.
 
-Status: **design only, not built.** Needs on-hardware bring-up when the LoRa
-board arrives. No pin/wiring changes — this is firmware and protocol only.
+Status: **implemented; compiles and links. Not yet run on a board.** BLE, LoRa and
+UART behaviour is unverified until the steps in [BRINGUP.md](BRINGUP.md) are done.
+The build output is in [BUILD-LOG.txt](BUILD-LOG.txt). No pin/wiring changes — this
+is firmware and protocol only.
 
 ## 1. Why this is an extension, not a reverse-engineering job
 
-MeshCore upstream is **MIT-licensed**, and our wrapper already compiles against
-the MeshCore source: `firmware/lora_wrapper/board_link.h` subclasses MeshCore's
-`BaseSerialInterface` and `board_link.cpp` speaks the Companion Radio binary
-protocol directly (`MC_CMD_SEND_CHANNEL_TXT=3`, `MC_CMD_SYNC_NEXT=10`,
-`MC_RESP_CHANNEL=8`/`17`, `MC_PUSH_MSG_WAITING=0x83`). So we are modifying
-firmware we already build, not black-boxing a binary.
+MeshCore upstream is **MIT-licensed**, and its source (v1.19.0) is vendored in
+`firmware/vendor/MeshCore/`. Our wrapper already compiled against it before this
+change: `board_link` subclassed MeshCore's `BaseSerialInterface` and spoke the
+Companion Radio binary protocol. So we are modifying firmware we already build, not
+black-boxing a binary.
 
 **License obligation:** MIT permits modifying and redistributing a derived
 binary, but the MeshCore copyright and MIT notice must travel with the source
-and with any redistributed binary. Add the upstream `LICENSE` text (or a
-`NOTICE`) under `firmware/lora_wrapper/`, and reference it next to the committed
-`firmware/artifacts/lora_wrapper_meshcore*.bin`.
+and with any redistributed binary. The upstream text is in
+`firmware/lora_wrapper/LICENSE.MeshCore`, and next to the committed binaries as
+`firmware/artifacts/lora_wrapper_meshcore.LICENSE`.
 
 ## 2. The core constraint: the companion session is 1:1 and stateful
 
@@ -31,8 +32,8 @@ controller↔radio session:
 - incoming mesh messages are held and delivered one at a time via a
   **message-waiting → `SYNC_NEXT` → deliver one** queue.
 
-Our current `board_link.cpp` *is* that single controller, impersonated over the
-wire: it injects `SEND_CHANNEL_TXT`, drains with `SYNC_NEXT`, and translates
+The previous `board_link.cpp` *was* that single controller, impersonated over the
+wire: it injected `SEND_CHANNEL_TXT`, drained with `SYNC_NEXT`, and translated
 `RESP_CHANNEL` back to `CMD_LORA_RECV_TEXT`.
 
 **Therefore a naive "two equal companions" (BLE app + our board-link both as
@@ -70,38 +71,100 @@ This gives both links what they need without fighting over one queue.
   flows that do not survive a second controller. The Flipper can still *see*
   channel traffic; it just is not a full MeshCore client.
 
-## 4. Where the tap hooks in (to be confirmed against upstream source)
+## 4. Where the tap hooks in
 
-Target the mesh dispatch, not the companion serial layer:
+Paths are under `firmware/vendor/MeshCore/`. Every hook is inside
+`#ifdef FLIPBOARD_BOARD_LINK`, so upstream's own environments build unchanged.
 
-- **RX:** the point where the Companion firmware decides a received packet is a
-  channel/text message and enqueues it for the app. Add a side-call there that
-  also formats `CMD_LORA_RECV_TEXT` and hands it to `board_link` for the A and B
-  UARTs. (`board_link.cpp` already frames and writes to both links via
-  `write_both()`.)
-- **TX:** the function the Companion uses to originate a channel text message on
-  the mesh. Call it from a board-link receive handler when a `CMD_LORA_SEND_TEXT`
-  frame arrives, reusing the same path the app's `SEND_CHANNEL_TXT` would reach.
-- **Radio coordination:** keep the existing `CMD_RADIO_HOLD` / `CMD_RADIO_RESUME`
-  handshake (see `firmware/COORDINATION.md`) so the ESP32 2.4 GHz radios quiet
-  during a LoRa transmit. BLE activity on the LoRa board is on the 2.4 GHz side
-  of *that* chip; confirm BLE/LoRa coexistence timing on-hardware (MeshCore
-  already runs BLE+LoRa concurrently, so this is a tuning check, not a blocker).
+### RX mirror
 
-Exact function/class names are to be filled in from the upstream Companion
-source during bring-up.
+A received channel text goes through these functions, all on the Arduino loop task:
+
+| Step | Function | File |
+|---|---|---|
+| Read the packet from the SX1262 | `Dispatcher::checkRecv()` → `processRecvPacket()` | `src/Dispatcher.cpp` |
+| Drop duplicates, find the channel key, check the MAC, decrypt | `Mesh::onRecvPacket()`, case `PAYLOAD_TYPE_GRP_TXT` | `src/Mesh.cpp` |
+| Split text messages from data | `BaseChatMesh::onGroupDataRecv()` | `src/helpers/BaseChatMesh.cpp` |
+| **Queue for the app** | **`MyMesh::onChannelMessageRecv()`** | `examples/companion_radio/MyMesh.cpp` |
+
+`MyMesh::onChannelMessageRecv()` is the hook. It builds the `RESP_CODE_CHANNEL_MSG_RECV`
+frame, calls `addToOfflineQueue()` (the queue `SYNC_NEXT` pops) and sends the app the
+`PUSH_CODE_MSG_WAITING` tickle. After all of that, the tap calls
+`board_link.mirrorText(text)`, which writes `CMD_LORA_RECV_TEXT` to both UARTs. It never
+reads or changes the app's queue. The text is `sender: message`, the same as before.
+
+### TX inject
+
+The app's `CMD_SEND_CHANNEL_TXT_MSG` is handled in `MyMesh::handleCmdFrame()`, which
+calls the public method
+**`BaseChatMesh::sendGroupMessage(timestamp, channel, sender_name, text, len)`**. That
+builds and encrypts the packet, then queues it through `MyMesh::sendFloodScoped()` →
+`Mesh::sendFlood()`.
+
+A `CMD_LORA_SEND_TEXT` frame reaches the same `sendGroupMessage()` through a new
+`MyMesh::injectPublicChannelText()`. No companion command or response is involved, so
+the app sees no stray `OK` or `ERR` frames. `main.cpp` connects the two: it passes the
+method to `board_link.begin()` and calls `board_link.poll()` once per loop.
+
+**Safe point:** the inject only queues a packet, between mesh loop passes.
+`Dispatcher::checkSend()` still decides when it goes out, after any receive or transmit
+in progress, the channel-busy check and the airtime budget.
+
+### Radio coordination
+
+Unchanged in meaning. `CoordSX1262Wrapper` (`coord_radio.cpp`) sends `CMD_RADIO_HOLD`
+before every SX1262 transmit, whether it came from the app, the Flipper or MeshCore
+itself, and `CMD_RADIO_RESUME` after. The 40 ms settle time now starts when the hold
+frame has left the UART, because mirrored text can be queued ahead of it.
+
+### Decisions and differences from the original design
+
+1. **"Public channel" means the Public channel key**, not "any channel" or "channel 0".
+   Private and hashtag channels the user adds in the app are not mirrored. ESP32-S3 B
+   repeats received text to its own phone link, so mirroring them would send private
+   traffic there. If the user deletes Public in the app, the Flipper gets
+   `(not sent: no Public channel)`.
+2. **Refused sends are reported** to the board that asked, as a `CMD_LORA_RECV_TEXT`
+   starting `(not sent: ...)`. The Flipper logs its text as sent before the LoRa board
+   has seen it, so a silent drop would look like success. A send is refused as
+   `radio busy` when 4 packets are already waiting, which leaves most of MeshCore's
+   16-packet pool to the app and the mesh.
+3. **Flipper sends use the node's default flood scope.** The scope the app sets for its
+   own sends is session state, so the tap does not inherit it.
+4. **Timestamps come from the node clock.** The old glue used seconds since boot. The
+   clock is right once the phone app has connected and set it.
+5. **GPS support is compiled out.** This was a bug in the previous wrapper build: the
+   Heltec V3 variant gives the GPS driver `Serial1`, which is UART1, the same UART as
+   link A. `sensors.begin()` ran after the links opened and moved UART1 to GPIO47/48 at
+   9600 baud, which cuts link A, the only path to the Flipper. The build now fails with
+   an `#error` if GPS is enabled.
+6. **WiFi companion is compiled out.** Upstream's BLE build also accepts the app over
+   WiFi once it is configured. That would be a second controller on the one session.
+7. **The first-boot radio setting is MeshCore's USA/Canada preset** (910.525 MHz,
+   BW 62.5, SF7, CR5) instead of upstream's 869.618 MHz SF8, because the board and
+   antenna are 915 MHz parts. The app can change it, and the change is saved.
+8. **Low-battery shutdown is compiled out.** The plan forbids a battery on this board,
+   and upstream's BLE build powers off when the battery pin reads under 3.4 V.
 
 ## 5. Build / toolchain
 
-- MeshCore builds under **PlatformIO (Arduino framework)**, not ESP-IDF. Our
-  `lora_wrapper/` is already Arduino-style (`HardwareSerial`, `millis()`), so it
-  ports in as a component of a PlatformIO project targeting the **Heltec
-  WiFi LoRa 32 V3** (ESP32-S3 + SX1262).
-- Only the **LoRa board** firmware moves to PlatformIO. The two ESP32-S3 nodes
-  stay ESP-IDF; nothing about their build changes.
-- Resource budget on the Heltec V3: BLE (NimBLE) + SX1262 (SPI) + OLED (I2C) is
-  the stock Companion-BLE load; we add the two hardware UARTs to A and B. The
-  ESP32-S3 has the peripherals to spare.
+- MeshCore builds under **PlatformIO (Arduino framework)**, not ESP-IDF. Only the
+  **LoRa board** uses it. The two ESP32-S3 nodes stay ESP-IDF.
+- `firmware/lora_wrapper/platformio.ini` defines the environment `flipboard_lora_ble`,
+  for the **Heltec WiFi LoRa 32 V3**. It replaces `Heltec_v3_flipboard_wrapper`, which
+  was in the vendored `platformio.ini` and used the two-controller scheme.
+- Build with `firmware/lora_wrapper/build.sh`. Do not pass `-v`: PlatformIO 6 fails
+  printing one of its own commands in verbose mode.
+- `firmware/lora_wrapper/test/run.sh` tests the UART framing, mirror, inject and hold
+  frames on the host. It does not cover the mesh, BLE or the radio.
+
+| Build | RAM | Flash |
+|---|---|---|
+| Upstream `Heltec_v3_companion_radio_ble` | 195,092 bytes (59.5%) | 1,679,425 bytes (50.2%) |
+| `flipboard_lora_ble` | 174,668 bytes (53.3%) | 1,284,325 bytes (38.4%) |
+
+Ours is smaller because it has no WiFi or GPS. RAM is static use only. MeshCore's
+ESP32 BLE uses the Bluedroid stack, not NimBLE, and it allocates more at run time.
 
 ## 6. Chip / wiring note
 
@@ -110,16 +173,16 @@ No wiring changes. The LoRa board keeps the same UART pins:
 pin 1, per `hardware/plan-lora-single/`. BLE needs no pins — it uses the
 LoRa board's own 2.4 GHz radio and antenna.
 
-## 7. Open questions for bring-up
+## 7. Open questions
 
-1. Does the upstream Companion firmware expose a clean mesh-layer RX hook, or do
-   we tap inside the packet dispatcher? (Read the Companion example source.)
-2. For TX inject, is there a public "send channel message" entry point reusable
-   outside the companion-command handler?
-3. BLE + LoRa + dual-UART timing under load — does the `RADIO_HOLD` window need
-   widening when BLE is active?
-4. Should Flipper-originated sends echo into the app's sent-message view, or stay
-   invisible to the app? (UX decision.)
+1. ~~Is there a clean mesh-layer RX hook?~~ Yes, `MyMesh::onChannelMessageRecv()`.
+2. ~~Is there a reusable "send channel message" entry point?~~ Yes,
+   `BaseChatMesh::sendGroupMessage()`, which is public.
+3. **Needs hardware:** BLE + LoRa + two UARTs under load. Does the `RADIO_HOLD` window
+   need widening when BLE is active? See BRINGUP.md, step 7.
+4. **Needs a decision:** should Flipper sends show up in the phone app? In v1 they do
+   not, and phone sends do not show up on the Flipper. The mirror covers messages
+   received over the radio, and a node does not receive its own transmissions.
 
 ## 8. Prior art
 
@@ -169,6 +232,5 @@ exactly the conflict our board needs to handle. **It does not answer the
   serial CLI is repeater-side). That reinforces that a *serial* controller
   alongside BLE is not a stock capability — our board-link tap is genuinely new
   glue we add, not something the fork already provides.
-- Not read: `examples/dualmode/main.cpp` and the companion `MyMesh` source, which
-  would show the exact RX enqueue / TX send entry points we need for the tap.
-  That is the first thing to read in the upstream Companion source at bring-up.
+- Not read: `examples/dualmode/main.cpp`. The entry points we needed came from the
+  vendored upstream source instead (section 4).

@@ -191,6 +191,12 @@ public:
   // To check if there is pending work
   bool hasPendingWork() const;
 
+#ifdef FLIPBOARD_BOARD_LINK
+  // Originate text on the Public channel for the Flipper tap, outside the companion session.
+  // Returns NULL once queued on the mesh, else the reason it was refused.
+  const char* injectPublicChannelText(const char* text, size_t len);
+#endif
+
 private:
   void writeOKFrame();
   void writeErrFrame(uint8_t err_code);
@@ -239,6 +245,10 @@ private:
   unsigned long dirty_contacts_expiry;
 
   TransportKey send_scope;
+
+#ifdef FLIPBOARD_BOARD_LINK
+  mesh::GroupChannel flipboard_public;   // key of the pre-configured Public channel
+#endif
 
   uint8_t cmd_frame[MAX_FRAME_SIZE + 1];
   uint8_t out_frame[MAX_FRAME_SIZE + 1];

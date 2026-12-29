@@ -24,7 +24,7 @@ All links between Flipper Zero, ESP32-S3 A, and ESP32-S3 B use a shared binary f
 - Frame layout: `[0xAA][0x55][dst][src][cmd][seq][len_lo][len_hi][payload...][crc16_lo][crc16_hi]`
 - Node IDs: `NODE_FLIPPER (0x00)`, `NODE_ESP32_A (0x01)`, `NODE_ESP32_B (0x02)`, `NODE_LORA_A (0x03)`, `NODE_LORA_B (0x04)`, `NODE_ALL (0xFF)`.
 - ESP32-S3 A transparently routes frames addressed to `NODE_ESP32_B` over UART2, and routes replies from B back to `NODE_FLIPPER`.
-- The LoRa32 V3 runs the MeshCore wrapper and speaks the same framed protocol on both ESP32 links.
+- The LoRa32 V3 runs the MeshCore wrapper and speaks the same framed protocol on both ESP32 links. The MeshCore phone app connects to it over BLE at the same time and owns the companion session. The ESP32 links carry only public channel text. See [lora_wrapper/MESHCORE-BLE.md](lora_wrapper/MESHCORE-BLE.md).
 - A sends LoRa text on its own LoRa UART. B sends LoRa text on its own LoRa UART.
 - The wrapper sends received LoRa text to both ESP32 boards. A forwards it to the Flipper. B shows it on its own phone or computer link and does not send a second copy to the Flipper.
 

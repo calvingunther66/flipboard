@@ -1,5 +1,9 @@
 #include "MyMesh.h"
 
+#ifdef FLIPBOARD_BOARD_LINK
+#include "board_link.h"
+#endif
+
 #include <Arduino.h> // needed for PlatformIO
 #ifdef ENABLE_WIFI_INTERFACE
 #include <WiFi.h>
@@ -583,7 +587,35 @@ void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packe
     _listener->onChannelMessageRecv(pkt, channel_details, text);
     _listener->onQueueSizeChanged(offline_queue_len);
   }
+#ifdef FLIPBOARD_BOARD_LINK
+  // RX mirror: a copy for the Flipper. The app's queue entry above is untouched.
+  // Private and hashtag channels stay app-only.
+  if (memcmp(channel.secret, flipboard_public.secret, sizeof(channel.secret)) == 0) {
+    board_link.mirrorText(text);
+  }
+#endif
 }
+
+#ifdef FLIPBOARD_BOARD_LINK
+#define FLIPBOARD_MAX_OUTBOUND  4   // leave most of the 16-packet pool to the app and the mesh
+
+const char* MyMesh::injectPublicChannelText(const char* text, size_t len) {
+  if (findChannelIdx(flipboard_public) < 0) return "no Public channel";   // removed in the app
+  if (_mgr->getOutboundTotal() >= FLIPBOARD_MAX_OUTBOUND) return "radio busy";
+
+  // Same send path as CMD_SEND_CHANNEL_TXT_MSG, but with the node's default flood scope:
+  // send_scope and send_unscoped are state of the app's session.
+  TransportKey app_scope = send_scope;
+  bool app_unscoped = send_unscoped;
+  memset(send_scope.key, 0, sizeof(send_scope.key));
+  send_unscoped = false;
+  bool ok = sendGroupMessage(getRTCClock()->getCurrentTimeUnique(), flipboard_public, _prefs.node_name, text, len);
+  send_scope = app_scope;
+  send_unscoped = app_unscoped;
+
+  return ok ? NULL : "radio busy";
+}
+#endif
 
 void MyMesh::onChannelDataRecv(const mesh::GroupChannel &channel, mesh::Packet *pkt, uint16_t data_type,
                                const uint8_t *data, size_t data_len) {
@@ -988,7 +1020,11 @@ void MyMesh::begin() {
   resetContacts();
   _store->loadContacts(this);
   bootstrapRTCfromContacts();
+#ifdef FLIPBOARD_BOARD_LINK
+  flipboard_public = addChannel("Public", PUBLIC_GROUP_PSK)->channel; // first channel added, cannot fail
+#else
   addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure public channel
+#endif
   _store->loadChannels(this);
 
   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);

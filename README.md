@@ -26,7 +26,7 @@ Pin map used by the firmware, matching `hardware/plan-lora-single/`:
 - A GPIO1 TX to B GPIO18, and B GPIO17 TX to A GPIO2
 - ESP32-S3 A GPIO6 TX to the one LoRa board GPIO5, and LoRa GPIO4 to A GPIO7. ESP32-S3 B GPIO6 TX to LoRa GPIO7, and LoRa GPIO6 to B GPIO7.
 
-There is one LoRa node, running the MeshCore wrapper. Both ESP32-S3 boards start a LoRa UART. Text from B, over Bluetooth or USB, goes to the LoRa board on B's own link. Received LoRa text is sent by the wrapper to both ESP32 boards. A forwards it to the Flipper. B shows it locally and does not send a second copy to the Flipper. The `/lora a|b` selector is removed. The Flipper app has one "Text via LoRa" item and one set of LoRa modes.
+There is one LoRa node, running the MeshCore wrapper. The official MeshCore phone app connects to it over Bluetooth, while the Flipper and ESP32 boards share its public channel over the wired links; see `firmware/lora_wrapper/MESHCORE-BLE.md`. That build compiles but has not been run on a board yet. Both ESP32-S3 boards start a LoRa UART. Text from B, over Bluetooth or USB, goes to the LoRa board on B's own link. Received LoRa text is sent by the wrapper to both ESP32 boards. A forwards it to the Flipper. B shows it locally and does not send a second copy to the Flipper. The `/lora a|b` selector is removed. The Flipper app has one "Text via LoRa" item and one set of LoRa modes.
 
 The base 2.4 GHz firmware is passive Wi-Fi and Bluetooth scanning only. On top of the
 survey it adds a **passive tracker / locator**: discover nearby APs, client stations or
@@ -44,6 +44,7 @@ Built images are in `firmware/artifacts/`:
 - `lora_rf_suite.fap`: copy to `SD:/apps/GPIO/lora_rf_suite.fap` (passive survey + tracker/locator + LoRa)
 - `marauder_rf.fap`: copy to `SD:/apps/GPIO/marauder_rf.fap` (active 2.4 GHz suite; see `MARAUDER.md`)
 - `esp32_a_merged.bin` and `esp32_b_merged.bin`: first flash over USB-C at offset `0x0`
+- `lora_wrapper_meshcore_merged.bin`: flash the LoRa32 V3 over its USB-C at offset `0x0`; follow `firmware/lora_wrapper/BRINGUP.md`. Contains MeshCore (MIT, `lora_wrapper_meshcore.LICENSE`)
 - `esp32_a.bin` and `esp32_b.bin`: later updates from the Flipper app over UART, after that first USB flash
 
 The Flipper cannot flash a blank ESP32-S3, and it cannot flash the LoRa boards, because reset, boot, and the ROM serial pins are not wired to it.
