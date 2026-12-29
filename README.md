@@ -8,6 +8,7 @@ The current wiring plan is `hardware/plan-lora-single/`. It keeps the ESP32-S3 b
 
 Earlier revisions are kept for reference:
 
+- `hardware/BENCH.md`: temporary DuPont-jumper rig to run test firmware (Flipper + two ESP32-S3, no LoRa/perfboard) before soldering
 - `hardware/plan/`: original two ESP32-S3 plan
 - `hardware/plan-lora/`: both LoRa32 V3 boards added
 - `hardware/plan-lora-inverted/`: ESP32-S3 boards turned 180 degrees
