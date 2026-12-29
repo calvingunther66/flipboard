@@ -8,7 +8,7 @@
 <li>That LoRa board has a direct UART to both ESP32-S3 boards. A GPIO6 TX goes to LoRa GPIO5 RX, and LoRa GPIO4 TX goes to A GPIO7 RX. B GPIO6 TX goes to LoRa GPIO7 RX, and LoRa GPIO6 TX goes to B GPIO7 RX.</li>
 <li>LoRa GPIO6 is J3 pin 17 and LoRa GPIO7 is J3 pin 18. Those are header pins, not the CP2102 USB serial pins GPIO43 and GPIO44.</li>
 <li>A removable power jumper, JP1, joins the two 5 V nets. With JP1 on, Flipper pin 1 (5V) powers all three boards and no USB cable is used. With JP1 off, the USB-C cable into A powers A and B, and Flipper pin 1 powers only the LoRa board.</li>
-<li>The perfboard's long edge now goes on the Flipper. On the short edge the lowest holes are too far in for the right-angle header to reach. Every position has changed, so do not solder from earlier drawings or notes.</li>
+<li>The perfboard's long edge now goes on the Flipper. On the short edge the lowest holes are too far in for the right-angle header to reach. Every position has changed, so do not solder from earlier drawings or notes. Some earlier drawings also had the board turned the other way, with the letters running right to left; the same letters there mean different holes.</li>
 <li>The ground wire now uses A's right pin 22 and B's left pin 22, the GND pins that face the middle of the board. The other pin connections are unchanged.</li>
 <li>One 915 MHz antenna is mounted. The second 915 MHz antenna is not mounted.</li>
 <li>Firmware on each ESP32-S3 talks to the LoRa board on its own UART. The LoRa board runs a MeshCore wrapper, not stock Meshtastic or LoRaWAN.</li>
@@ -18,9 +18,9 @@
 <p>Look at the component side with the Flipper edge at the bottom. Pin 1 (5V) is on the left, and pin 18 (GND) is on the right. The Flipper's own printed labels confirm that with the screen facing you.</p>
 <h3 id="how-holes-are-named">How holes are named</h3>
 <ul>
-<li>Letters name the 54 columns. Seen from the component side they run <strong>right to left</strong>: A to Z, A to Z again, then A and B. This plan writes them as "1st A" to "1st Z", "2nd A" to "2nd Z", "3rd A" and "3rd B". 1st A is the far right column and 3rd B is the far left.</li>
+<li>Letters name the 54 columns. Turn the board so the printed letters are upright. From the component side they run <strong>left to right</strong>: A to Z, A to Z again, then A and B. This plan writes them as "1st A" to "1st Z", "2nd A" to "2nd Z", "3rd A" and "3rd B". 1st A is the far left column and 3rd B is the far right.</li>
 <li>Numbers name the 33 rows, counted up from the Flipper edge. Row 1 is next to the Flipper. Count them; they may not match anything printed on the board.</li>
-<li>From the solder side, with the board turned over left to right, the letters run left to right.</li>
+<li>From the solder side, with the board turned over left to right, the letters run right to left.</li>
 <li>The bars along the two short edges are solid pads, not holes.</li>
 </ul>
 <h3 id="positions">Positions</h3>
@@ -36,39 +36,39 @@
 <tbody>
 <tr class="odd">
 <td>ESP32-S3 A</td>
-<td>3rd B and 2nd S</td>
+<td>1st A and 1st J</td>
 <td>12 to 33</td>
 <td>USB-C down, antenna up</td>
 </tr>
 <tr class="even">
 <td>ESP32-S3 B</td>
-<td>1st J and 1st A</td>
+<td>2nd S and 3rd B</td>
 <td>12 to 33</td>
 <td>USB-C down, antenna up</td>
 </tr>
 <tr class="odd">
 <td>LoRa32 V3</td>
-<td>2nd J (left end) to 1st S (right end)</td>
+<td>1st S (left end) to 2nd J (right end)</td>
 <td>J3 on 25, J2 on 16</td>
 <td>USB-C left</td>
 </tr>
 <tr class="even">
 <td>Flipper pins 1 to 8</td>
-<td>2nd N to 2nd G</td>
+<td>1st O to 1st V</td>
 <td>1</td>
-<td>pin 1 in 2nd N</td>
+<td>pin 1 in 1st O</td>
 </tr>
 <tr class="odd">
 <td>Flipper pins 9 to 18</td>
-<td>1st Z to 1st Q</td>
+<td>2nd C to 2nd L</td>
 <td>1</td>
-<td>pin 18 in 1st Q</td>
+<td>pin 18 in 2nd L</td>
 </tr>
 <tr class="even">
 <td>JP1 power jumper</td>
-<td>2nd I and 2nd H</td>
+<td>1st T and 1st U</td>
 <td>9</td>
-<td>pin 1 in 2nd I</td>
+<td>pin 1 in 1st T</td>
 </tr>
 </tbody>
 </table>
@@ -103,18 +103,18 @@
 <tbody>
 <tr class="odd">
 <td>2.4 GHz for A</td>
-<td>2nd O</td>
-<td>2nd Q and 2nd M</td>
+<td>1st N</td>
+<td>1st L and 1st P</td>
 </tr>
 <tr class="even">
 <td>915 MHz for LoRa</td>
-<td>2nd B</td>
-<td>2nd D and 1st Z</td>
+<td>2nd A</td>
+<td>1st Y and 2nd C</td>
 </tr>
 <tr class="odd">
 <td>2.4 GHz for B</td>
-<td>1st N</td>
-<td>1st P and 1st L</td>
+<td>2nd O</td>
+<td>2nd M and 2nd Q</td>
 </tr>
 </tbody>
 </table>
@@ -262,12 +262,12 @@
 </tr>
 <tr class="odd">
 <td>Flipper pin 1, 5V</td>
-<td>JP1 pin 1 (2nd I, row 9), then LoRa 5V, J2 pin 2</td>
+<td>JP1 pin 1 (1st T, row 9), then LoRa 5V, J2 pin 2</td>
 <td>Now passes through JP1 pin 1</td>
 </tr>
 <tr class="even">
 <td>ESP32-S3 A 5V, module left pin 21</td>
-<td>JP1 pin 2 (2nd H, row 9), then ESP32-S3 B 5V, module left pin 21</td>
+<td>JP1 pin 2 (1st U, row 9), then ESP32-S3 B 5V, module left pin 21</td>
 <td>Now passes through JP1 pin 2</td>
 </tr>
 <tr class="odd">
@@ -285,7 +285,7 @@
 <li>B has its own UART pair to the same LoRa board.</li>
 </ul>
 <p>A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth or USB sends text on B's own UART to the LoRa board. The MeshCore wrapper sends received LoRa text to both ESP32 boards. A forwards that text to the Flipper. B shows it on a phone or computer connected to B, and does not send a second copy to the Flipper.</p>
-<p>The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. From that side the letters run left to right. It lists the holes for every wire.</p>
+<p>The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. From that side the letters run right to left. It lists the holes for every wire.</p>
 <p>Where two insulated wires cross on that drawing, they do not join. Coloured dots, G dots and the small black dots are solder joints.</p>
 <p>Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A's unused GPIO17 and GPIO18, and LoRa 3V3, Ve, GPIO43, and GPIO44.</p>
 <h2 id="firmware">Firmware</h2>
@@ -304,7 +304,7 @@
 <li>Check that both header strips seat fully in the Flipper with their legs in row 1, and that pin 1 is on the left. Solder them with the Flipper unplugged from the board.</li>
 <li>Solder header pins onto the LoRa board. Only J3 pins 15 to 18 and J2 pins 1 and 2 are needed. Add J3 pins 1, 2, 8 and 9 and J2 pins 8, 9, 17 and 18 to hold the board. Leave out any pins under the display ribbon, so none press on it.</li>
 <li>Push the female headers onto each board's pins, set them in the holes, check that both rows line up, then solder the headers: four 22-pin strips for the ESP32-S3 boards and two 18-pin strips for the LoRa board.</li>
-<li>Solder a 2-pin male header at JP1, 2nd I and 2nd H, row 9, on the component side.</li>
+<li>Solder a 2-pin male header at JP1, 1st T and 1st U, row 9, on the component side.</li>
 <li>Solder the signal, ground and power wires on the solder side.</li>
 <li>Mount the antennas.</li>
 <li>Flash each board over USB before seating it.</li>

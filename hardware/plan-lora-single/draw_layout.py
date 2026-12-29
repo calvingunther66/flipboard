@@ -2,8 +2,8 @@
 
 The perfboard's LONG edge is on the Flipper. Internally a hole is (col, row):
 col 1..54 from the left seen from the front, row 1..33 up from the Flipper edge.
-The drawings name columns by the letters printed on the board, which run right
-to left from the front: 1st A is col 54, 3rd B is col 1.
+The drawings name columns by the letters printed on the board, which run left
+to right from the front: 1st A is col 1, 3rd B is col 54.
 
 Pins, wires and routes live in one table. The asserts fail if a wire does not
 touch the pins it names.
@@ -57,9 +57,9 @@ for own,rs in [({P(*k[:3]) for k in e},[r]) for n,c,t,e,r in W]+[({P(*k) for k i
         for a,b in zip(r,r[1:]):
             for p in sp: assert p in own or not on(p,a,b),(own,p)
 ORD=("1st","2nd","3rd"); BAND=("#1d4ed8","#b45309","#7e22ce")
-def cl(c): t=54-c; return chr(65+t%26),t//26
+def cl(c): t=c-1; return chr(65+t%26),t//26
 def cn(c): a,b=cl(c); return f"{ORD[b]} {a}"
-assert [cn(c) for c in (54,29,28,3,2,1)]==["1st A","1st Z","2nd A","2nd Z","3rd A","3rd B"]
+assert [cn(c) for c in (1,26,27,52,53,54)]==["1st A","1st Z","2nd A","2nd Z","3rd A","3rd B"]
 S=36; MX,MY=7.7/2.54,4.36/2.54; mm=S/2.54; BG="#fbfaf7"; GRN="#1f6b43"
 BW,BH=S*(53+2*MX),S*(32+2*MY); OX,OY=120,250
 def board(mirror,title,sub,extra):
@@ -76,7 +76,7 @@ def board(mirror,title,sub,extra):
         for r in range(1,34): x,y=X(c),Y(r); d.ellipse((x-8,y-8,x+8,y+8),fill="#d9c79a"); d.ellipse((x-4,y-4,x+4,y+4),fill="#173f2a")
         a,b=cl(c); d.text((X(c),OY-18),a,font=ft(22,True),fill=BAND[b],anchor="mm")
         if mirror: d.text((X(c),OY+BH+18),a,font=ft(22,True),fill=BAND[b],anchor="mm")
-    for b,(hi,lo) in enumerate(((54,29),(28,3),(2,1))):
+    for b,(hi,lo) in enumerate(((1,26),(27,52),(53,54))):
         x0,x1=sorted((X(hi),X(lo)))
         for y,ty in ((OY-36,OY-56),)+(((OY+BH+36,OY+BH+56),) if mirror else ()):
             d.line((x0-14,y,x1+14,y),fill=BAND[b],width=5)
@@ -92,7 +92,7 @@ def pin(d,x,y,key):
 def lab(d,x,y,s,n,c="white",a="mm"): d.text((x,y),s,font=ft(n,True),fill=c,anchor=a,stroke_width=5,stroke_fill=GRN)
 
 # ---------- front
-im,d,X,Y=board(False,"Placement: assembled, seen from the front",["Flipper screen facing you, long edge of the perfboard on the Flipper. Letters run right to left, as printed.","Count rows up from the Flipper. Both ESP32s: USB-C DOWN, antenna socket UP. LoRa: USB-C LEFT."],790)
+im,d,X,Y=board(False,"Placement: assembled, seen from the front",["Flipper screen facing you, long edge of the perfboard on the Flipper. Letters run A to Z left to right.","Count rows up from the Flipper. Both ESP32s: USB-C DOWN, antenna socket UP. LoRa: USB-C LEFT."],790)
 def esp(b,c0):
     x0,x1=X(c0)-S*.5,X(c0+9)+S*.5; y0,y1=Y(33)-1.2*mm,Y(12)+8.2*mm
     d.rounded_rectangle((x0,y0,x1,y1),10,fill="#141416",outline="#fde68a",width=4)
@@ -137,7 +137,7 @@ for i,t in enumerate(("Numbered dots match the wire list on the wiring drawing. 
 im.save(OUT/"layout-top.png")
 
 # ---------- back
-im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run left to right.","Crossing wires are insulated and do not join. Coloured, G and small black dots are joints."],860)
+im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Coloured, G and small black dots are joints."],860)
 def dash(x0,y0,x1,y1,t,ty):
     for a,b,c,e in ((x0,y0,x1,y0),(x1,y0,x1,y1),(x1,y1,x0,y1),(x0,y1,x0,y0)):
         n=int(max(abs(c-a),abs(e-b))/14)
