@@ -248,6 +248,10 @@ private:
 
 #ifdef FLIPBOARD_BOARD_LINK
   mesh::GroupChannel flipboard_public;   // key of the pre-configured Public channel
+
+  bool isFlipboardPublic(const mesh::GroupChannel& channel) const;
+  void echoAppSendToBoards(const char* text, int len);
+  void echoBoardSendToApp(uint32_t timestamp, const char* text, int len);
 #endif
 
   uint8_t cmd_frame[MAX_FRAME_SIZE + 1];

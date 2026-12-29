@@ -56,8 +56,9 @@ Make the two links **asymmetric**:
     `SYNC_NEXT` queue. The phone never loses a message to the mirror.
   - **TX inject:** when the Flipper sends (`CMD_LORA_SEND_TEXT`), inject the
     message into the mesh **send path** directly, rather than as a competing
-    companion command. Optionally also surface Flipper-originated sends to the
-    app as a locally-echoed sent message.
+    companion command.
+  - **Echo:** a node does not receive its own transmissions, so each side is told
+    what the other one sent on Public. See section 4.
 
 This gives both links what they need without fighting over one queue.
 
@@ -105,6 +106,23 @@ A `CMD_LORA_SEND_TEXT` frame reaches the same `sendGroupMessage()` through a new
 `MyMesh::injectPublicChannelText()`. No companion command or response is involved, so
 the app sees no stray `OK` or `ERR` frames. `main.cpp` connects the two: it passes the
 method to `board_link.begin()` and calls `board_link.poll()` once per loop.
+
+### Echoes: each side sees the other's sends
+
+| Sent from | Shown on | How |
+|---|---|---|
+| Flipper, A or B | Phone app | `MyMesh::echoBoardSendToApp()` adds a channel message to the app's offline queue, as if it had been received |
+| Phone app, on Public | Flipper, A and B | `MyMesh::echoAppSendToBoards()` calls `board_link.mirrorText()` |
+
+Both read `<this node's name>: text`, cut to the length that went on the air. An echo
+means the send was queued for the radio, not that anyone received it. A refused send is
+not echoed. If the app's queue is full, the echo to the app is dropped, so it never
+pushes out a received message.
+
+**Limit in the app:** the companion protocol has no way to say "this was sent from
+elsewhere". The app gets a Flipper send as an incoming message from this node's own
+name, so it will probably show it on the received side and may notify. How the app
+really displays it needs checking on a phone.
 
 **Safe point:** the inject only queues a packet, between mesh loop passes.
 `Dispatcher::checkSend()` still decides when it goes out, after any receive or transmit
@@ -156,12 +174,15 @@ frame has left the UART, because mirrored text can be queued ahead of it.
 - Build with `firmware/lora_wrapper/build.sh`. Do not pass `-v`: PlatformIO 6 fails
   printing one of its own commands in verbose mode.
 - `firmware/lora_wrapper/test/run.sh` tests the UART framing, mirror, inject and hold
-  frames on the host. It does not cover the mesh, BLE or the radio.
+  frames on the host. It also runs MeshCore's real `MyMesh` on two simulated nodes and
+  checks who sees which message: mirror, inject, echoes, private channels, a full app
+  queue and a busy radio. It does not cover BLE, RF, timing or the phone app. Run
+  `build.sh` first, because the test uses the libraries it fetches.
 
 | Build | RAM | Flash |
 |---|---|---|
 | Upstream `Heltec_v3_companion_radio_ble` | 195,092 bytes (59.5%) | 1,679,425 bytes (50.2%) |
-| `flipboard_lora_ble` | 174,668 bytes (53.3%) | 1,284,325 bytes (38.4%) |
+| `flipboard_lora_ble` | 174,668 bytes (53.3%) | 1,284,897 bytes (38.4%) |
 
 Ours is smaller because it has no WiFi or GPS. RAM is static use only. MeshCore's
 ESP32 BLE uses the Bluedroid stack, not NimBLE, and it allocates more at run time.
@@ -180,9 +201,10 @@ LoRa board's own 2.4 GHz radio and antenna.
    `BaseChatMesh::sendGroupMessage()`, which is public.
 3. **Needs hardware:** BLE + LoRa + two UARTs under load. Does the `RADIO_HOLD` window
    need widening when BLE is active? See BRINGUP.md, step 7.
-4. **Needs a decision:** should Flipper sends show up in the phone app? In v1 they do
-   not, and phone sends do not show up on the Flipper. The mirror covers messages
-   received over the radio, and a node does not receive its own transmissions.
+4. ~~Should Flipper sends show up in the phone app, and phone sends on the Flipper?~~
+   Yes, both. See "Echoes" in section 4.
+5. **Needs hardware:** how the phone app displays an echoed Flipper send. See
+   BRINGUP.md, step 5.
 
 ## 8. Prior art
 

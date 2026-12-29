@@ -6,6 +6,8 @@
 |---|---|
 | Firmware compiles and links for the Heltec V3 | Yes, see [BUILD-LOG.txt](BUILD-LOG.txt) |
 | UART framing, mirror, inject and hold frames | Tested on a computer with simulated UARTs (`test/run.sh`) |
+| Who sees which message, including echoes of each side's sends | Tested on a computer with MeshCore's own code and a simulated radio (`test/run.sh`) |
+| How the phone app displays an echoed Flipper send | **Unverified** |
 | Boot, OLED, BLE pairing, phone app | **Unverified** |
 | LoRa send and receive | **Unverified** |
 | UART links to the real ESP32 boards | **Unverified** |
@@ -75,7 +77,7 @@ Send on a private channel, and send a direct message.
 
 - [ ] The phone shows both. The Flipper shows neither.
 
-## 5. Send from the Flipper
+## 5. Send from each side
 
 Use **Text via LoRa** on the Flipper.
 
@@ -84,8 +86,17 @@ Use **Text via LoRa** on the Flipper.
 - [ ] Text sent through ESP32-S3 B's Bluetooth or USB also arrives.
 - [ ] The phone app stays connected and shows no error.
 
-The Flipper's sends do not appear in the phone app, and the phone's sends do not appear
-on the Flipper. That is how v1 is designed.
+- [ ] The phone app shows each of these sends once, on Public, from this node's own name.
+      Note whether it looks like a received message and whether the phone notifies.
+- [ ] Flipper sends made while the phone was away appear when it reconnects.
+
+Now send on Public from the phone.
+
+- [ ] The second node receives it, and the phone shows it once.
+- [ ] The Flipper log shows it once, as `[LoRa] <this node's name>: text`.
+- [ ] A phone message on a private channel does not appear on the Flipper.
+
+An echo means the message was queued for the radio, not that anyone received it.
 
 `(not sent: radio busy)` means too many packets were waiting. `(not sent: no Public
 channel)` means Public was deleted in the app. MeshCore limits a message to 160 bytes
