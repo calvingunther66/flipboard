@@ -160,7 +160,7 @@ A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. 
 
 The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. From that side the letters run right to left. It lists the holes for every wire.
 
-Where two insulated wires cross on that drawing, they do not join. Coloured dots, G dots and the small black dots are solder joints.
+Where two insulated wires cross on that drawing, they do not join. Only the numbered dots and the G dots are solder joints. The ground wire is five separate pieces that hop from one GND leg to the next, so no wire has a joint in its middle.
 
 Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A's unused GPIO17 and GPIO18, and LoRa 3V3, Ve, GPIO43, and GPIO44.
 

@@ -292,7 +292,7 @@
 </ul>
 <p>A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth or USB sends text on B's own UART to the LoRa board. The MeshCore wrapper sends received LoRa text to both ESP32 boards. A forwards that text to the Flipper. B shows it on a phone or computer connected to B, and does not send a second copy to the Flipper.</p>
 <p>The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. From that side the letters run right to left. It lists the holes for every wire.</p>
-<p>Where two insulated wires cross on that drawing, they do not join. Coloured dots, G dots and the small black dots are solder joints.</p>
+<p>Where two insulated wires cross on that drawing, they do not join. Only the numbered dots and the G dots are solder joints. The ground wire is five separate pieces that hop from one GND leg to the next, so no wire has a joint in its middle.</p>
 <p>Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A's unused GPIO17 and GPIO18, and LoRa 3V3, Ve, GPIO43, and GPIO44.</p>
 <h2 id="firmware">Firmware</h2>
 <p>Both ESP32 boards open a LoRa UART on GPIO6 TX and GPIO7 RX.</p>

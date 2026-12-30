@@ -44,8 +44,13 @@ W=[ # number, colour, text, pins touched (key, label), route
 (10,"#65a30d","LoRa GPIO6 to B GPIO7",[("LoRa","J3",17,"6"),("B","L",7,"7")],[(35,25),(35,26.5),(44.5,26.5),(45,27)]),
 ]
 GND=[("F","",8),("F","",11),("F","",18),("A","R",22),("B","L",22),("LoRa","J2",1)]
-GR=[[(10,12),(10,3),(46,3),(46,11),(45,12)],[(22,1),(22,3)],[(31,1),(31,3)],[(38,1),(38,3)],[(19,17),(18,16),(18,3)]]
-GJ=[(18,3),(22,3),(31,3),(38,3)]
+GR=[ # ground, as hops from leg to leg so no joint sits in the middle of a wire
+[(45,12),(46,11),(46,3),(38,3),(38,1)],
+[(38,1),(37.5,2),(31.5,2),(31,1)],
+[(31,1),(30.5,2),(22.5,2),(22,1)],
+[(22,1),(22,3),(18,3),(18,16),(19,17)],
+[(19,17),(19,11),(10.5,11),(10,12)]]
+for r in GR: assert {tuple(r[0]),tuple(r[-1])}<={P(*k) for k in GND}
 for n,c,t,e,r in W:
     assert P(*e[0][:3])==r[0] and P(*e[-1][:3])==r[-1],n
     for k in e: assert P(*k[:3]) in r and pins[k[:3]][2]==k[3],(n,k)
@@ -139,7 +144,7 @@ for i,t in enumerate(("Numbered dots match the wire list on the wiring drawing. 
 im.save(OUT/"layout-top.png")
 
 # ---------- back
-im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Coloured, G and small black dots are joints. Grey X: spare leg, leave empty."],860)
+im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Only the numbered and G dots are joints. Grey X: spare leg, leave empty."],860)
 def dash(x0,y0,x1,y1,t,ty):
     for a,b,c,e in ((x0,y0,x1,y0),(x1,y0,x1,y1),(x1,y1,x0,y1),(x0,y1,x0,y0)):
         n=int(max(abs(c-a),abs(e-b))/14)
@@ -150,7 +155,6 @@ dash(X(LC+17.8),Y(LTOP+.5),X(LC-1.1),Y(LBOT-.5),"LoRa32 V3 (other side)",Y(21))
 def ln(r,c,w=8): q=[(X(a),Y(b)) for a,b in r]; d.line(q,fill="#f5f5f4",width=w+4,joint="curve"); d.line(q,fill=c,width=w,joint="curve")
 for r in GR: ln(r,"#111111")
 for n,c,t,e,r in W: ln(r,c)
-for c,r in GJ: d.ellipse((X(c)-9,Y(r)-9,X(c)+9,Y(r)+9),fill="#111")
 def tag(x,y,s,a="mm"): d.text((x,y),s,font=ft(17,True),fill="white",anchor=a,stroke_width=4,stroke_fill="#14392a")
 for c,r in SPARE: x,y=X(c),Y(r); d.ellipse((x-10,y-10,x+10,y+10),fill="#6b7280",outline="white",width=2); d.line((x-6,y-6,x+6,y+6),fill="white",width=3); d.line((x-6,y+6,x+6,y-6),fill="white",width=3)
 for k,(c,r,l) in pins.items():
@@ -166,7 +170,7 @@ lab(d,X(21.6),Y(9),"JP1 jumper",18,"#fde68a","rm")
 top=OY+BH+100; d.text((40,top),"Wires: letter column, then row",font=ft(32,True),fill="#111")
 nm=lambda k: "{}, {}".format(cn(P(*k[:3])[0]),P(*k[:3])[1])
 items=[(n,c,t,"   to   ".join(nm(k) for k in e)) for n,c,t,e,r in W]
-items.append(("G","#111111","Ground: join all six","Flipper 8, 11, 18:  "+",  ".join(cn(P(*k)[0]) for k in GND[:3])+",  row 1"))
+items.append(("G","#111111","Ground: five hops join all six","Flipper 8, 11, 18:  "+",  ".join(cn(P(*k)[0]) for k in GND[:3])+",  row 1"))
 for i,(n,c,t,s) in enumerate(items):
     x=40+(i//6)*760; y=top+62+(i%6)*88
     d.ellipse((x,y,x+42,y+42),fill=c); d.text((x+21,y+21),str(n),font=ft(20,True),fill="white",anchor="mm"); d.text((x+58,y-3),t,font=ft(25,True),fill="#111"); d.text((x+58,y+29),s,font=ft(24),fill="#333")
