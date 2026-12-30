@@ -27,13 +27,10 @@ for b,c in (("A",AC),("B",BC)):
     for i in range(22): pins[b,"L",i+1]=(c,33-i,L[i]); pins[b,"R",i+1]=(c+9,33-i,R[i])
 for i in range(18): pins["LoRa","J2",i+1]=(LC+i,LBOT,J2[i]); pins["LoRa","J3",i+1]=(LC+i,LTOP,J3[i])
 for n in range(1,19): pins["F","",n]=(FC-1+n+(0 if n<=8 else 6),1,FL[n-1])
-pins["JP","",1]=(20,9,"5V"); pins["JP","",2]=(21,9,"5V")
 # The cut strips, as built: legs with no board pin in them, and the one board pin with no leg
 SPARE=[(18,17),(45,11),(45,10)]; NOLEG=("A","L",22)
 P=lambda b,h,n: pins[b,h,n][:2]
-W=[ # number, colour, text, pins touched (key, label), route
-(1,"#dc2626","Flipper pin 1 (5V), JP1-1, LoRa 5V",[("F","",1,"5V"),("JP","",1,"5V"),("LoRa","J2",2,"5V")],[(15,1),(15,2),(20,2),(20,9),(20,17)]),
-(2,"#ea580c","A 5V, JP1-2, B 5V",[("A","L",21,"5V"),("JP","",2,"5V"),("B","L",21,"5V")],[(1,13),(1.5,12.5),(11.5,12.5),(11.5,8),(21,8),(21,9),(21,10),(44,10),(44,13),(45,13)]),
+W=[ # signal wires, numbered 3 to 10 (1 and 2 were the old jumper wiring): number, colour, text, pins touched (key, label), route
 (3,"#d97706","Flipper pin 13 (TX) to A GPIO16",[("F","",13,"TX"),("A","L",9,"16")],[(33,1),(33,5),(13,5),(13,24.5),(1.5,24.5),(1,25)]),
 (4,"#2563eb","A GPIO15 to Flipper pin 14 (RX)",[("A","L",8,"15"),("F","",14,"RX")],[(1,26),(1.5,25.5),(14,25.5),(14,6.5),(34,6.5),(34,1)]),
 (5,"#7c3aed","A GPIO1 to B GPIO18",[("A","R",4,"1"),("B","L",11,"18")],[(10,30),(40,30),(40,23),(45,23)]),
@@ -50,16 +47,25 @@ GR=[ # ground, as hops from leg to leg so no joint sits in the middle of a wire
 [(31,1),(30.5,2),(22.5,2),(22,1)],
 [(22,1),(22,3),(18,3),(18,16),(19,17)],
 [(19,17),(19,11),(10.5,11),(10,12)]]
-for r in GR: assert {tuple(r[0]),tuple(r[-1])}<={P(*k) for k in GND}
+V5=[("F","",1),("LoRa","J2",2),("B","L",21),("A","L",21)]; RED="#dc2626"
+VR=[ # 5V from Flipper pin 1 to all three boards, also leg to leg
+[(15,1),(15,2),(20,2),(20,17)],
+[(20,17),(21,16),(21,10),(44,10),(44,13),(45,13)],
+[(15,1),(14.5,2),(2,2),(2,12),(1,13)]]
+for rs,net,name in ((GR,GND,"GND"),(VR,V5,"5V")):
+    ends=[tuple(p) for r in rs for p in (r[0],r[-1])]; legs={P(*k) for k in net}
+    assert set(ends)==legs and all(pins[k][2]==name for k in net) and max(map(ends.count,ends))<=2 and len(rs)==len(net)-1
+    seen={ends[0]}
+    for _ in rs: seen|={q for r in rs for q in (tuple(r[0]),tuple(r[-1])) if {tuple(r[0]),tuple(r[-1])}&seen}
+    assert seen==legs,name   # one connected net
 for n,c,t,e,r in W:
     assert P(*e[0][:3])==r[0] and P(*e[-1][:3])==r[-1],n
     for k in e: assert P(*k[:3]) in r and pins[k[:3]][2]==k[3],(n,k)
-for k in GND: assert pins[k][2]=="GND" and any(P(*k) in r for r in GR),k
 sp=[v[:2] for v in pins.values()]; assert len(sp)==len(set(sp)) and all(1<=c<=COLS and 1<=r<=ROWS for c,r in sp)
-used={k[:3]:(c,n) for n,c,t,e,r in W for k in e}; used.update({k:("#111111","G") for k in GND})
+used={k[:3]:(c,n) for n,c,t,e,r in W for k in e}; used.update({k:("#111111","G") for k in GND}); used.update({k:(RED,"5V") for k in V5})
 # no wire may run over a pin it does not belong to
 def on(p,a,b): return min(a[0],b[0])<=p[0]<=max(a[0],b[0]) and min(a[1],b[1])<=p[1]<=max(a[1],b[1]) and (b[0]-a[0])*(p[1]-a[1])==(b[1]-a[1])*(p[0]-a[0])
-for own,rs in [({P(*k[:3]) for k in e},[r]) for n,c,t,e,r in W]+[({P(*k) for k in GND},GR)]:
+for own,rs in [({P(*k[:3]) for k in e},[r]) for n,c,t,e,r in W]+[({P(*k) for k in GND},GR),({P(*k) for k in V5},VR)]:
     for r in rs:
         for a,b in zip(r,r[1:]):
             for p in sp+SPARE: assert p in own or not on(p,a,b),(own,p)
@@ -128,10 +134,8 @@ for n in range(1,19):
     k=("F","",n); x=X(P(*k)[0]); pin(d,x,Y(1),k)
     d.text((x,Y(1)-S*.5-15),str(n),font=ft(16,True),fill="#fff",anchor="mm",stroke_width=4,stroke_fill=GRN); d.text((x,Y(1)-S*.5-36),FL[n-1],font=ft(13,k in used),fill="#fde68a" if k in used else "#cde8d8",anchor="mm",stroke_width=4,stroke_fill=GRN)
 lab(d,X(26.5),Y(4),f"Flipper header, row 1: pin 1 in {cn(FC)}, pin 18 in {cn(P('F','',18)[0])}",22)
-d.rounded_rectangle((X(20)-S*.55,Y(9)-S*.55,X(21)+S*.55,Y(9)+S*.55),6,fill="#0b0f19",outline="#fde68a",width=3)
-for n in (1,2): pin(d,X(19+n),Y(9),("JP","",n))
-lab(d,X(22.2),Y(10),f"JP1 power jumper: {cn(20)} and {cn(21)}, row 9",20,"#fde68a","lm")
-lab(d,X(22.2),Y(9.1),"ON: Flipper powers all three",18,a="lm"); lab(d,X(22.2),Y(8.3),"OFF: USB-C into A powers A and B",18,a="lm")
+lab(d,X(26.5),Y(10),"Flipper pin 1 (5V) powers all three boards",22,"#fde68a")
+lab(d,X(26.5),Y(8.9),"No USB cable in any board while it is seated here",20)
 for c,t in ((14,"2.4 GHz (A)"),(27,"915 MHz (LoRa)"),(41,"2.4 GHz (B)")):
     for cc in (c-2,c+2):
         for rr in (31,33): d.ellipse((X(cc)-14,Y(rr)-14,X(cc)+14,Y(rr)+14),outline="#f472b6",width=4)
@@ -144,7 +148,7 @@ for i,t in enumerate(("Numbered dots match the wire list on the wiring drawing. 
 im.save(OUT/"layout-top.png")
 
 # ---------- back
-im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Only the numbered and G dots are joints. Grey X: spare leg, leave empty."],860)
+im,d,X,Y=board(True,"Wiring: looking at the BACK (solder side)",["The board is turned over left to right, Flipper edge still at the bottom. From this side the letters run right to left.","Crossing wires are insulated and do not join. Only the numbered, 5V and G dots are joints. Grey X: spare leg, leave empty."],860)
 def dash(x0,y0,x1,y1,t,ty):
     for a,b,c,e in ((x0,y0,x1,y0),(x1,y0,x1,y1),(x1,y1,x0,y1),(x0,y1,x0,y0)):
         n=int(max(abs(c-a),abs(e-b))/14)
@@ -154,30 +158,32 @@ for b,c in (("A",AC),("B",BC)): dash(X(c+9.5),Y(33.5),X(c-.5),Y(8.8),f"{b} (othe
 dash(X(LC+17.8),Y(LTOP+.5),X(LC-1.1),Y(LBOT-.5),"LoRa32 V3 (other side)",Y(21))
 def ln(r,c,w=8): q=[(X(a),Y(b)) for a,b in r]; d.line(q,fill="#f5f5f4",width=w+4,joint="curve"); d.line(q,fill=c,width=w,joint="curve")
 for r in GR: ln(r,"#111111")
+for r in VR: ln(r,RED)
 for n,c,t,e,r in W: ln(r,c)
 def tag(x,y,s,a="mm"): d.text((x,y),s,font=ft(17,True),fill="white",anchor=a,stroke_width=4,stroke_fill="#14392a")
 for c,r in SPARE: x,y=X(c),Y(r); d.ellipse((x-10,y-10,x+10,y+10),fill="#6b7280",outline="white",width=2); d.line((x-6,y-6,x+6,y+6),fill="white",width=3); d.line((x-6,y+6,x+6,y-6),fill="white",width=3)
 for k,(c,r,l) in pins.items():
     if k==NOLEG: continue
     pin(d,X(c),Y(r),k); b,h,i=k
-    if k not in used or b in ("F","JP"): continue
+    if k not in used or b=="F": continue
     if b=="LoRa": tag(X(c),Y(r)+(26 if h=="J3" else -28),l)
     elif b=="A" and h=="L": tag(X(c)+22,Y(r),l,"lm")          # outside, clear of the wires
     elif b=="B": tag(X(c)-22,Y(r),l,"rm")                     # under B, clear of the wires
     else: tag(X(c)+22,Y(r),l,"lm")
 for n in range(1,19): tag(X(P("F","",n)[0]),Y(1)+28,str(n))
-lab(d,X(21.6),Y(9),"JP1 jumper",18,"#fde68a","rm")
 top=OY+BH+100; d.text((40,top),"Wires: letter column, then row",font=ft(32,True),fill="#111")
 nm=lambda k: "{}, {}".format(cn(P(*k[:3])[0]),P(*k[:3])[1])
 items=[(n,c,t,"   to   ".join(nm(k) for k in e)) for n,c,t,e,r in W]
+items.append(("5V",RED,"5V: three hops, Flipper pin 1 to all boards",f"Flipper 1:  {nm(V5[0])}    LoRa:  {nm(V5[1])}"))
 items.append(("G","#111111","Ground: five hops join all six","Flipper 8, 11, 18:  "+",  ".join(cn(P(*k)[0]) for k in GND[:3])+",  row 1"))
 for i,(n,c,t,s) in enumerate(items):
-    x=40+(i//6)*760; y=top+62+(i%6)*88
-    d.ellipse((x,y,x+42,y+42),fill=c); d.text((x+21,y+21),str(n),font=ft(20,True),fill="white",anchor="mm"); d.text((x+58,y-3),t,font=ft(25,True),fill="#111"); d.text((x+58,y+29),s,font=ft(24),fill="#333")
+    x=40+(i//5)*760; y=top+62+(i%5)*100
+    d.ellipse((x,y,x+42,y+42),fill=c); d.text((x+21,y+21),str(n),font=ft(20 if n!="5V" else 18,True),fill="white",anchor="mm"); d.text((x+58,y-3),t,font=ft(25,True),fill="#111"); d.text((x+58,y+29),s,font=ft(24),fill="#333")
+    if n=="5V": d.text((x+58,y+61),f"B:  {nm(V5[2])}    A:  {nm(V5[3])}",font=ft(24),fill="#333")
 d.text((x+58,y+61),f"A:  {nm(GND[3])}    B:  {nm(GND[4])}    LoRa:  {nm(GND[5])}",font=ft(24),fill="#333")
 x,y=1590,top
-for s,b in (("Leave unconnected",1),("Flipper pin 9 (3V3), every 3V3 pin,",0),("ESP32 TX and RX, LoRa Ve, 43 and 44.",0),("",0),("Jumper ON: Flipper powers all three",1),("Turn on 5V on GPIO in the Flipper menu.",0),("No USB cable in A, B or the LoRa board.",0),("",0),("Jumper OFF: USB-C into A",1),("A and B run from the cable. The LoRa",0),("board still runs from Flipper pin 1.",0),("",0),("Always",1),("Lift a board out of its socket to flash it.",0),("Connect the 915 MHz antenna before",0),("powering the LoRa board.",0)):
+for s,b in (("Leave unconnected",1),("Flipper pin 9 (3V3), every 3V3 pin,",0),("ESP32 TX and RX, LoRa Ve, 43 and 44.",0),("",0),("Power: always from the Flipper",1),("Turn on 5V on GPIO in the Flipper menu.",0),("Never plug USB into a seated board.",0),("Lift it out of its socket to flash it.",0),("Take this board off the Flipper before",0),("charging the Flipper.",0),("",0),("Always",1),("Connect the 915 MHz antenna before",0),("powering the LoRa board.",0)):
     d.text((x,y),s,font=ft(27 if b else 24,b),fill="#b91c1c" if b else "#111"); y+=38 if s else 20
 im.save(OUT/"layout-solder.png")
 if __name__=="__main__":
-    for t,c,r in (("A",AC,12),("A",AC+9,33),("B",BC,12),("B",BC+9,33),("LoRa",LC,LBOT),("LoRa",LC+17,LTOP),("JP1",20,9),("JP1",21,9),("F1",15,1),("F8",22,1),("F9",29,1),("F18",38,1)): print(t,cn(c),r)
+    for t,c,r in (("A",AC,12),("A",AC+9,33),("B",BC,12),("B",BC+9,33),("LoRa",LC,LBOT),("LoRa",LC+17,LTOP),("F1",15,1),("F8",22,1),("F9",29,1),("F18",38,1)): print(t,cn(c),r)

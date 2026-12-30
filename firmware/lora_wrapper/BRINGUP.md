@@ -13,8 +13,8 @@
 | UART links to the real ESP32 boards | **Unverified** |
 | BLE, LoRa and both UARTs together | **Unverified** |
 
-Signal wiring is unchanged: follow `hardware/plan-lora-single/`. Do this bring-up with the
-power jumper JP1 off. Try JP1 on only after everything below works.
+Signal wiring is unchanged: follow `hardware/plan-lora-single/`. Flipper pin 1 powers all
+three boards. Never plug USB into a board while it is seated on the perfboard.
 
 You need a second MeshCore node on the same radio settings for steps 4 to 7.
 
@@ -55,7 +55,7 @@ If pairing fails after a reflash, forget the device in the phone's Bluetooth set
 ## 3. Connect the Flipper side
 
 1. Unplug the LoRa board's USB-C and seat it in its socket.
-2. With JP1 off, power A over its USB-C. If the Flipper is on battery, turn on 5V on GPIO.
+2. Plug the perfboard into the Flipper and turn on 5V on GPIO.
 3. Open LoRa RF Suite on the Flipper, then **Live Inbox / Log**.
 
 - [ ] The LoRa board boots from Flipper power and stays up when it transmits. If it
@@ -84,7 +84,7 @@ Use **Text via LoRa** on the Flipper.
 
 - [ ] The second node receives it on Public as `<this node's name>: text`.
 - [ ] It works with the phone connected, and with the phone away.
-- [ ] Text sent through ESP32-S3 B's Bluetooth or USB also arrives.
+- [ ] Text sent through ESP32-S3 B's Bluetooth also arrives.
 - [ ] The phone app stays connected and shows no error.
 
 - [ ] The phone app shows each of these sends once, on Public, from this node's own name.
@@ -132,6 +132,6 @@ On its own USB port at 115200, the LoRa board prints `TAP: mirror N bytes` and
 `TAP: inject from node N, ...`, never the message text. If the port shows `TAP: mirror`
 but the Flipper stays blank, the fault is on the UART link or in A, not in the radio.
 
-To read it while the Flipper is connected, take JP1 off, turn off 5V on GPIO on the Flipper
-with its own USB unplugged, then power the LoRa board from its USB-C. The Flipper must not
-feed pin 1 while that cable is in.
+The perfboard has one 5 V net, so do not plug that cable in while the board is seated: it
+would feed the other boards and the Flipper's pin 1. The port can be read only with the
+board lifted out, which shows the boot log but not the UART links.

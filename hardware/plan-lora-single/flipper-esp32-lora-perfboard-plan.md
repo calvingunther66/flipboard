@@ -8,7 +8,7 @@ Revision of `hardware/plan-lora-power/`. The perfboard now carries one Heltec-st
 - The remaining LoRa board is horizontal, USB-C on the left and antenna end on the right, matching Heltec's cover and dimension drawing.
 - That LoRa board has a direct UART to both ESP32-S3 boards. A GPIO6 TX goes to LoRa GPIO5 RX, and LoRa GPIO4 TX goes to A GPIO7 RX. B GPIO6 TX goes to LoRa GPIO7 RX, and LoRa GPIO6 TX goes to B GPIO7 RX.
 - LoRa GPIO6 is J3 pin 17 and LoRa GPIO7 is J3 pin 18. Those are header pins, not the CP2102 USB serial pins GPIO43 and GPIO44.
-- A removable power jumper, JP1, joins the two 5 V nets. With JP1 on, Flipper pin 1 (5V) powers all three boards and no USB cable is used. With JP1 off, the USB-C cable into A powers A and B, and Flipper pin 1 powers only the LoRa board.
+- Flipper pin 1 (5V) powers all three boards, always. An earlier version of this plan had a removable power jumper, JP1, and could run A and B from USB-C. That is gone. Signal wires keep their old numbers, 3 to 10, so there is no wire 1 or 2.
 - The perfboard's long edge now goes on the Flipper. On the short edge the lowest holes are too far in for the right-angle header to reach. Every position has changed, so do not solder from earlier drawings or notes. Some earlier drawings also had the board turned the other way, with the letters running right to left; the same letters there mean different holes.
 - The ground wire now uses A's right pin 22 and B's left pin 22, the GND pins that face the middle of the board. The other pin connections are unchanged.
 - One 915 MHz antenna is mounted. The second 915 MHz antenna is not mounted.
@@ -36,7 +36,6 @@ Look at the component side with the Flipper edge at the bottom. Pin 1 (5V) is on
 | LoRa32 V3 | 1st S (left end) to 2nd J (right end) | J3 on 25, J2 on 17 | USB-C left |
 | Flipper pins 1 to 8 | 1st O to 1st V | 1 | pin 1 in 1st O |
 | Flipper pins 9 to 18 | 2nd C to 2nd L | 1 | pin 18 in 2nd L |
-| JP1 power jumper | 1st T and 1st U | 9 | pin 1 in 1st T |
 
 Read from a photo of the board after the sockets were soldered, three strips are not exactly the length of their board. Find a leg by its letter and row, not by counting from the end of the strip:
 
@@ -69,7 +68,7 @@ A 90° counter-clockwise turn from USB-C up puts USB-C on the left.
 - LoRa GPIO6 is J3 pin 17 and GPIO7 is J3 pin 18, the next two pins on that same top row.
 - LoRa 5V is J2 pin 2 and LoRa GND is J2 pin 1, on the bottom row toward the left.
 
-With JP1 off, the USB-C plug on A points down, to the left of the Flipper's sloping corner. By the drawing there is room for a straight plug, but check it with your cable. The LoRa USB-C faces left and is used only to flash that board.
+The USB-C ports are used only to flash a board, with that board lifted out of its socket.
 
 ## Antenna routing
 
@@ -89,45 +88,29 @@ Do not power the LoRa board until its antenna is connected. The second 915 MHz a
 
 ## Power scheme
 
-There are two 5 V nets, joined only by the removable jumper JP1:
+Flipper pin 1 (5V) powers all three boards, all the time. There is one 5 V net: Flipper pin 1, LoRa 5V (J2 pin 2), and the 5V pin of A and B (module left pin 21 on each). There is no power jumper and no USB power option.
 
-- Flipper net: Flipper pin 1, JP1 pin 1, LoRa 5V (J2 pin 2).
-- ESP32 net: A 5V, JP1 pin 2, B 5V (module left pin 21 on each).
+**Never plug USB into a board while it is seated on the perfboard.** The cable would tie a second supply to the Flipper's 5 V output and to the other boards. To flash a board or read its USB serial port, turn 5V on GPIO off, lift the board out of its socket, and connect it on its own.
 
-| | JP1 on | JP1 off |
-|---|---|---|
-| ESP32-S3 A | Flipper pin 1 | USB-C cable into A |
-| ESP32-S3 B | Flipper pin 1 | A's 5V pin, from the same cable |
-| LoRa32 V3 | Flipper pin 1 | Flipper pin 1 |
-| USB cable in A, B or LoRa | Never | A only |
+**Take the perfboard off the Flipper before charging the Flipper or connecting it to a computer.** Running all three boards that way has not been checked: the cable would have to supply the Flipper, its charging, and the boards.
 
-**Take JP1 off before plugging USB into any board on the perfboard.** With JP1 on, a USB cable would tie a second supply to the Flipper's 5 V output.
-
-On battery, pin 1 is off until 5V on GPIO is turned on in the Flipper's GPIO menu. With JP1 on, all three boards stay off until then. With JP1 off, only the LoRa board does.
-
-With JP1 off, the LoRa board stays on the Flipper because A's 5V pin cannot feed it. Lonely Binary says USB-C feeds the 5 V rail through a Schottky, so the 5V pin reads about 4.6 V while USB is connected. Heltec's 5V pin minimum is 4.7 V.
+On battery, pin 1 is off until 5V on GPIO is turned on in the Flipper's GPIO menu. All three boards stay off until then.
 
 Flipper pin 9 (3.3 V) stays unconnected. Do not connect a battery to the LoRa board.
-
-To flash a board over USB, lift it out of its socket first.
 
 ### Current budget
 
 | Source | Load | Estimate | Limit |
 |---|---|---|---|
-| Flipper pin 1, JP1 on | A, B and LoRa | about 910 mA if both ESP32s transmit Wi-Fi at full power while the LoRa board transmits | 1.2 A |
-| Flipper pin 1, JP1 off | LoRa | about 230 mA typical at 22 dBm | 1.2 A |
-| USB-C on A, JP1 off | A and B | about 680 mA at Wi-Fi transmit peaks | A charger rated 1 A or more is enough |
+| Flipper pin 1 | A, B and LoRa | about 910 mA if both ESP32s transmit Wi-Fi at full power while the LoRa board transmits | 1.2 A |
 
 These are datasheet figures: about 340 mA for each ESP32-S3 at its Wi-Fi transmit peak, and about 230 mA for the LoRa board. They leave out regulator, LED, OLED and USB-serial overhead, and Bluetooth bursts from the LoRa board's own ESP32. Nothing here has been measured on the real board.
 
 The normal firmware should stay well below the 910 mA case. Its Wi-Fi only listens, and the LoRa board tells both ESP32s to pause scanning before it transmits (`firmware/COORDINATION.md`). That pause lowers the load but does not guarantee it: the ESP32s stay awake and their Bluetooth keeps running, and it does not cover start-up.
 
-The optional active Wi-Fi suite does transmit. Do not run it with JP1 on.
+The optional active Wi-Fi suite does transmit. Do not run it on this board until the 5 V supply has been measured under load.
 
-The earlier two-LoRa plan, `hardware/plan-lora-power/`, rejected powering everything from pin 1, because four boards came to about 1.14 A. One LoRa board fewer is what makes JP1 reasonable.
-
-Plugging USB into the Flipper itself while JP1 is on has not been checked. That cable would then have to supply the Flipper, its charging, and all three boards.
+The earlier two-LoRa plan, `hardware/plan-lora-power/`, rejected powering everything from pin 1, because four boards came to about 1.14 A. One LoRa board fewer is what makes it reasonable here.
 
 ## Signal wiring
 
@@ -145,8 +128,9 @@ Solder 22 AWG solid-core insulated wire point to point on the solder side. Wire 
 | ESP32-S3 B GPIO6, module left header pin 6 | LoRa GPIO7, J3 pin 18 | Added, B to LoRa |
 | LoRa GPIO6, J3 pin 17 | ESP32-S3 B GPIO7, module left header pin 7 | Added, LoRa to B |
 | Ground bus | LoRa GND, J2 pin 1 | One LoRa ground |
-| Flipper pin 1, 5V | JP1 pin 1 (1st T, row 9), then LoRa 5V, J2 pin 2 | Now passes through JP1 pin 1 |
-| ESP32-S3 A 5V, module left pin 21 | JP1 pin 2 (1st U, row 9), then ESP32-S3 B 5V, module left pin 21 | Now passes through JP1 pin 2 |
+| Flipper pin 1, 5V | LoRa 5V, J2 pin 2 | 5 V, first hop |
+| LoRa 5V, J2 pin 2 | ESP32-S3 B 5V, module left pin 21 | 5 V, second hop |
+| Flipper pin 1, 5V | ESP32-S3 A 5V, module left pin 21 | 5 V, third hop |
 | Flipper pin 9, 3V3 | Not connected | Unchanged |
 
 The logical links:
@@ -156,11 +140,11 @@ The logical links:
 - A has a UART pair to the one LoRa board.
 - B has its own UART pair to the same LoRa board.
 
-A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth or USB sends text on B's own UART to the LoRa board. The MeshCore wrapper sends received LoRa text to both ESP32 boards. A forwards that text to the Flipper. B shows it on a phone or computer connected to B, and does not send a second copy to the Flipper.
+A message from the Flipper to LoRa goes Flipper to A, then A to the LoRa board. A phone or computer on B's Bluetooth sends text on B's own UART to the LoRa board. The MeshCore wrapper sends received LoRa text to both ESP32 boards. A forwards that text to the Flipper. B shows it on a phone or computer connected to B, and does not send a second copy to the Flipper.
 
 The solder-side drawing shows what you see with the board turned over left to right, Flipper edge still at the bottom. From that side the letters run right to left. It lists the holes for every wire.
 
-Where two insulated wires cross on that drawing, they do not join. Only the numbered dots and the G dots are solder joints. The ground wire is five separate pieces that hop from one GND leg to the next, so no wire has a joint in its middle.
+Where two insulated wires cross on that drawing, they do not join. Only the numbered, 5V and G dots are solder joints. Ground is five separate pieces and 5 V is three, each running from one leg to the next, so no wire has a joint in its middle and no leg takes more than two wires.
 
 Leave unconnected: Flipper pin 9 (3V3), ESP32 3V3, TX, RX, GPIO13, GPIO14, GPIO35, GPIO36, and GPIO37, A's unused GPIO17 and GPIO18, and LoRa 3V3, Ve, GPIO43, and GPIO44.
 
@@ -181,38 +165,37 @@ Both ESP32 boards open a LoRa UART on GPIO6 TX and GPIO7 RX.
 1. Check that both header strips seat fully in the Flipper with their legs in row 1, and that pin 1 is on the left. Solder them with the Flipper unplugged from the board.
 2. Solder header pins onto the LoRa board. Only J3 pins 15 to 18 and J2 pins 1 and 2 are needed. Add J3 pins 1, 2, 8 and 9 and J2 pins 8, 9, 17 and 18 to hold the board. Leave out any pins under the display ribbon, so none press on it.
 3. Push the female headers onto each board's pins, set them in the holes, check that both rows line up, then solder the headers: four 22-pin strips for the ESP32-S3 boards and two 18-pin strips for the LoRa board.
-4. Solder a 2-pin male header at JP1, 1st T and 1st U, row 9, on the component side.
-5. Solder the signal, ground and power wires on the solder side.
-6. Mount the antennas.
-7. Flash each board over USB before seating it.
-8. With no boards seated and JP1 off, do the checks below.
-9. Seat the boards and connect the three antennas.
+4. Solder the signal, ground and power wires on the solder side.
+5. Mount the antennas.
+6. Flash each board over USB before seating it.
+7. With no boards seated, do the checks below.
+8. Seat the boards one at a time, as below, connecting each board's antenna.
 
-First power-on, JP1 off: plug the board into the Flipper, turn on 5V on GPIO, and plug USB-C into A. Check that all three boards run.
+First power-on, one board at a time, with 5V on GPIO off and the perfboard off the Flipper whenever a board is seated or lifted:
 
-Then JP1 on: turn off 5V on GPIO, unplug USB-C from A, fit JP1, and turn 5V on GPIO back on. Measure the 5 V at the LoRa board while it transmits. It should stay above 4.7 V. If it drops lower, if any board restarts, or if the Flipper turns 5V on GPIO off, go back to JP1 off.
+1. Seat only the LoRa board, with its 915 MHz antenna connected. Turn on 5V on GPIO and check that its screen lights.
+2. Add A and check that it answers a ping from the Flipper app.
+3. Add B and check that both answer.
+
+Then measure the 5 V at the LoRa board while it transmits with everything running. It should stay above 4.7 V, the minimum Heltec gives for that pin. If it drops lower, if any board restarts, or if the Flipper turns 5V on GPIO off, stop using the three boards together from pin 1.
 
 ## Checks before power-on
 
 - Continuity from Flipper GND pins 8, 11, and 18 to a GND pin on each ESP32-S3 socket and on the LoRa socket.
 - Continuity on the Flipper UART wires, the A-to-B wires, and the four LoRa UART wires, and no continuity between neighboring pads.
-- Continuity from ESP32-S3 A 5V to JP1 pin 2 and to ESP32-S3 B 5V.
-- Continuity from Flipper pin 1 to JP1 pin 1 and to the LoRa 5V pin, J2 pin 2.
-- JP1 off: no continuity from Flipper pin 1 to A 5V. JP1 on: continuity.
-- No continuity from either 5 V net to ground.
-- No continuity from either 5 V net to any 3V3 pin, and none from Flipper pin 9 to any board pin.
+- Continuity from Flipper pin 1 to the LoRa 5V pin, J2 pin 2, and to the 5V pin of A and of B.
+- No continuity from 5 V to ground.
+- No continuity from 5 V to any 3V3 pin, and none from Flipper pin 9 to any board pin.
 - Continuity from B GPIO6 to LoRa GPIO7, J3 pin 18, and from LoRa GPIO6, J3 pin 17, to B GPIO7.
 - Each ESP32 USB-C end faces the Flipper. The LoRa USB-C faces left, and the LoRa antenna end faces right.
 
 ## Parts
 
-JP1 needs a 2-pin 2.54 mm male header, which can be cut from a spare header strip, and a matching jumper cap rated for at least 2 A. The jumper cap is not on `hardware/amazon-shopping-list.md`.
-
 One of the two LoRa32 V3 boards and one of the two 915 MHz antennas are unused by this board. They can stay as spares.
 
 ## Drawings
 
-- schematic.png: electrical schematic, including JP1
+- schematic.png: electrical schematic
 - layout-top.png: placement from the front, with the Flipper attached
 - layout-solder.png: wiring from the solder side, with the hole for every wire end
 - draw_schematic.py and draw_layout.py: scripts that draw them

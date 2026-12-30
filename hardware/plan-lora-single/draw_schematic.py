@@ -22,7 +22,7 @@ C_BRX = "#15803d"
 C_NC = "#9ca3af"
 
 d.text((46, 22), "Electrical schematic — two ESP32-S3 boards and one LoRa32 V3 on the Flipper Zero perfboard", font=font(32, True), fill="#111")
-d.text((46, 68), "Jumper JP1 on: Flipper pin 1 powers all three boards. Jumper JP1 off: USB-C on A powers A and B, Flipper pin 1 powers the LoRa board.", font=font(20), fill="#333")
+d.text((46, 68), "Flipper pin 1 (5V) always powers all three boards. No USB cable in any board while it is seated.", font=font(20), fill="#333")
 
 def wire(points, color, width=5):
     d.line(points, fill=color, width=width, joint="curve")
@@ -84,8 +84,8 @@ def esp(x0, title, sub, used):
         d.text((x1-16, yy), f"{right_pins[i]}   R{i+1}", font=font(17, ru), fill="#111" if ru else "#4b5563", anchor="rm")
     return pos, x0, x1, y1
 
-usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#ea580c", ("R", 22): "#f3f4f6"}
-usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#ea580c", ("L", 22): "#f3f4f6"}
+usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#dc2626", ("R", 22): "#f3f4f6"}
+usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#dc2626", ("L", 22): "#f3f4f6"}
 posA, ax0, ax1, ay1 = esp(520, "ESP32-S3 A", "Flipper link, link to B, and link to the one LoRa board", usedA)
 posB, bx0, bx1, by1 = esp(1220, "ESP32-S3 B", "Link to A, passive survey, and direct link to the LoRa board.", usedB)
 
@@ -172,7 +172,7 @@ d.text(((bx0+bx1)/2, ay1+178), "Green: LoRa GPIO6 (J3-17) TX → B GPIO7 (L7) RX
 
 # Power: Flipper pin 1 5V to the one LoRa 5V pin (J2 pin 2).
 C_P5 = "#dc2626"
-C_PAB = "#ea580c"
+C_PAB = C_P5
 yy = pin_y[1]
 wire([(fx1+7, yy), (fx1+48, yy), (fx1+48, 128)], C_P5, 5)
 la5x, la5y = posLA[("J2", 2)]
@@ -183,17 +183,11 @@ wire([(fx1+48, 128), (lax0-30, 128), (lax0-30, la5y), (la5x-8, la5y)], C_P5, 5)
 px, py = posA[("L", 21)]
 qx, qy = posB[("L", 21)]
 wire([(px-8, py), (414, py), (414, ay1+18), (1188, ay1+18), (1188, qy), (qx-8, qy)], C_PAB, 5)
-# JP1: removable jumper between the two 5V nets
-jy, j1, j2x = ay1+42, 560, 610
-wire([(lax0-30, jy), (j1, jy)], C_P5, 5)
-wire([(j2x, jy), (j2x+40, jy), (j2x+40, ay1+18)], C_PAB, 5)
-for x, yy, c in ((lax0-30, jy, C_P5), (j2x+40, ay1+18, C_PAB)):
-    d.ellipse((x-7, yy-7, x+7, yy+7), fill=c)
-d.rounded_rectangle((j1-15, jy-14, j2x+15, jy+14), radius=5, outline="#111", width=2, fill="white")
-d.line((j1, jy, j2x, jy), fill="#111", width=3)
-for x, c in ((j1, C_P5), (j2x, C_PAB)):
-    d.ellipse((x-8, jy-8, x+8, jy+8), fill=c, outline="#111")
-d.text((j2x+54, jy), "JP1. ON: Flipper powers all. OFF: USB-C on A.", font=font(14, True), fill="#111", anchor="lm")
+# The two runs above are one 5V net, joined here
+jy = ay1+42
+wire([(lax0-30, jy), (650, jy), (650, ay1+18)], C_P5, 5)
+for x, yy in ((lax0-30, jy), (650, ay1+18)):
+    d.ellipse((x-7, yy-7, x+7, yy+7), fill=C_P5)
 
 # Ground
 gy = lay1 + 46
@@ -229,8 +223,7 @@ lines = [
     ("Olive: B GPIO6 (L6) → LoRa GPIO7 (J3-18)", False, C_BTX),
     ("Green: LoRa GPIO6 (J3-17) → B GPIO7 (L7)", False, C_BRX),
     ("Black: common ground", False, C_GND),
-    ("Red: Flipper pin 1 (5V) → JP1 pin 1 → LoRa 5V", False, "#dc2626"),
-    ("Dark orange: A 5V → JP1 pin 2 → B 5V", False, "#ea580c"),
+    ("Red: Flipper pin 1 (5V) → LoRa, A and B 5V", False, "#dc2626"),
     ("", False, "#111"),
     ("Why these pins", True, "#111"),
     ("LoRa UART moved to ESP32 GPIO6 TX and GPIO7 RX.", False, "#111"),
@@ -255,11 +248,11 @@ ny0 = gy + 78
 d.rounded_rectangle((40, ny0, 2760, ny0+176), radius=12, outline="#b91c1c", width=3, fill="#fff7f7")
 notes = [
     "POWER RULES",
-    "1. JP1 ON: Flipper pin 1 powers all three boards. Turn on GPIO → 5V on GPIO. Never plug USB into A, B or the LoRa board while JP1 is on.",
-    "2. JP1 OFF: the USB-C cable into A powers A and B. Flipper pin 1 powers only the LoRa board. Take JP1 off before plugging in the cable.",
+    "1. Flipper pin 1 powers all three boards. Turn on GPIO → 5V on GPIO. Never plug USB into A, B or the LoRa board while it is seated.",
+    "2. Take the perfboard off the Flipper before charging the Flipper or connecting it to a computer.",
     "3. Never connect 5V to a 3V3 pin. Leave Flipper pin 9 (3V3) unconnected. All signals are 3.3 V logic. TX goes to RX. Shared ground is required.",
     "4. To flash a board over USB, lift it out of its socket. Do not connect a battery to the LoRa board.",
-    "5. Connect the 915 MHz antenna before the LoRa board gets power. Flipper pin 1 is rated 1.2 A; do not run the optional Wi-Fi transmit suite with JP1 on.",
+    "5. Connect the 915 MHz antenna before the LoRa board gets power. Flipper pin 1 is rated 1.2 A; do not run the optional Wi-Fi transmit suite on this board.",
 ]
 for i, t in enumerate(notes):
     d.text((60, ny0+10+i*27), t, font=font(18, i==0), fill="#7f1d1d" if i==0 else "#111")

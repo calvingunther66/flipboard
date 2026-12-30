@@ -4,8 +4,8 @@ This is the scheme for Calvin's request that the boards tell each other over
 data pins before a high-current radio action, so the others can drop to a
 lower-power radio state until that action finishes.
 
-It lowers the load when Flipper pin 1 powers all three boards, which the power
-jumper JP1 in `hardware/plan-lora-single/` allows. See "Power wiring" below.
+It lowers the load on Flipper pin 1, which powers all three boards in
+`hardware/plan-lora-single/`. See "Power wiring" below.
 
 The 2.4 GHz side of this firmware is passive survey only. This coordination
 does not start, schedule, or extend any transmit attack.
@@ -71,17 +71,16 @@ survey does not transmit Wi-Fi probe requests.
 
 ## Power wiring
 
-The perfboard has a removable jumper, JP1:
-
-- JP1 on: Flipper pin 1 powers A, B and the LoRa board. No USB cable in any of them.
-- JP1 off: USB-C into A powers A and B. Flipper pin 1 powers only the LoRa board.
+Flipper pin 1 powers A, B and the LoRa board. No USB cable goes into any of them
+while they are seated on the perfboard.
 
 The estimate for all three boards transmitting at once is about 910 mA, under
 pin 1's 1.2 A limit even without coordination. The hold adds margin in normal
 use. It is not a hard limit: BLE advertising can still use the ESP32 radio
 during a hold, the hold does not cover start-up, and it does not cover the
-optional active Wi-Fi suite. Do not run that suite with JP1 on. The estimates
-are not measurements from this board.
+optional active Wi-Fi suite. Do not run that suite on this board until
+the 5 V supply has been measured under load. The estimates are not measurements
+from this board.
 
 ## Source
 

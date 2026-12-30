@@ -66,6 +66,7 @@ Both ESP32-S3 A and ESP32-S3 B expose:
    - Works with any standard BLE serial terminal app on iOS, Android, macOS, Windows, or Linux (e.g., nRF Connect, Serial Bluetooth Terminal, Bluefruit Connect).
 2. **Native USB-C Serial/JTAG CLI**:
    - Plug into the ESP32-S3's native **USB** port (GPIO19/20) and open a serial terminal (115200).
+   - Not while the board is seated on the perfboard: Flipper pin 1 powers it there, so lift it out first.
 3. **Interactive Commands** (same over BLE and USB):
    - Bare text (anything not starting with `/`) or `/send <message>` -> sends via the one LoRa board, on that ESP32's own LoRa UART.
    - `/lora ...` -> replies that this board has one LoRa node, with a direct link from both ESP32-S3 A and ESP32-S3 B.
