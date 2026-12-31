@@ -4,8 +4,8 @@ This is the scheme for Calvin's request that the boards tell each other over
 data pins before a high-current radio action, so the others can drop to a
 lower-power radio state until that action finishes.
 
-Power wiring is unchanged. The USB-C cable still goes into ESP32-S3 A, A still
-feeds B, and Flipper pin 1 still powers only the one LoRa32 V3.
+It lowers the load on Flipper pin 1, which powers all three boards in
+`hardware/plan-lora-single/`. See "Power wiring" below.
 
 The 2.4 GHz side of this firmware is passive survey only. This coordination
 does not start, schedule, or extend any transmit attack.
@@ -71,11 +71,16 @@ survey does not transmit Wi-Fi probe requests.
 
 ## Power wiring
 
-Coordination does not change the power wiring. Keep the USB-C cable on
-ESP32-S3 A, A feeding B, and Flipper pin 1 feeding only the LoRa board.
-Flipper-only power for all three boards is not part of this change. The current
-estimates are not measurements from this board, and BLE advertising can still
-use the ESP32 radio during a hold.
+Flipper pin 1 powers A, B and the LoRa board. No USB cable goes into any of them
+while they are seated on the perfboard.
+
+The estimate for all three boards transmitting at once is about 910 mA, under
+pin 1's 1.2 A limit even without coordination. The hold adds margin in normal
+use. It is not a hard limit: BLE advertising can still use the ESP32 radio
+during a hold, the hold does not cover start-up, and it does not cover the
+optional active Wi-Fi suite. Do not run that suite on this board until
+the 5 V supply has been measured under load. The estimates are not measurements
+from this board.
 
 ## Source
 

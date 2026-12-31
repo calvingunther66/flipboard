@@ -1,5 +1,9 @@
 #include "MyMesh.h"
 
+#ifdef FLIPBOARD_BOARD_LINK
+#include "board_link.h"
+#endif
+
 #include <Arduino.h> // needed for PlatformIO
 #ifdef ENABLE_WIFI_INTERFACE
 #include <WiFi.h>
@@ -583,7 +587,90 @@ void MyMesh::onChannelMessageRecv(const mesh::GroupChannel &channel, mesh::Packe
     _listener->onChannelMessageRecv(pkt, channel_details, text);
     _listener->onQueueSizeChanged(offline_queue_len);
   }
+#ifdef FLIPBOARD_BOARD_LINK
+  // RX mirror: a copy for the Flipper. The app's queue entry above is untouched.
+  // Private and hashtag channels stay app-only.
+  if (isFlipboardPublic(channel)) {
+    board_link.mirrorText(text);
+  }
+#endif
 }
+
+#ifdef FLIPBOARD_BOARD_LINK
+#define FLIPBOARD_MAX_OUTBOUND  4   // leave most of the 16-packet pool to the app and the mesh
+
+bool MyMesh::isFlipboardPublic(const mesh::GroupChannel& channel) const {
+  return memcmp(channel.secret, flipboard_public.secret, sizeof(channel.secret)) == 0;
+}
+
+// "sender: message", cut to the same length as sendGroupMessage() sends
+static void formatOwnChannelText(char dest[MAX_TEXT_LEN + 1], const char* sender, const char* text, int len) {
+  snprintf(dest, MAX_TEXT_LEN + 1, "%s: %.*s", sender, len, text);
+}
+
+// A node does not receive its own transmissions, so each side is told what the other sent.
+
+void MyMesh::echoAppSendToBoards(const char* text, int len) {
+  char line[MAX_TEXT_LEN + 1];
+  formatOwnChannelText(line, _prefs.node_name, text, len);
+  board_link.mirrorText(line);
+}
+
+// The companion protocol cannot say "sent from elsewhere", so the app gets this as a
+// channel message with this node's own name as the sender.
+void MyMesh::echoBoardSendToApp(uint32_t timestamp, const char* text, int len) {
+  if (offline_queue_len >= OFFLINE_QUEUE_SIZE) return;   // never push out a received message
+
+  char line[MAX_TEXT_LEN + 1];
+  formatOwnChannelText(line, _prefs.node_name, text, len);
+
+  int i = 0;
+  if (app_target_ver >= 3) {
+    out_frame[i++] = RESP_CODE_CHANNEL_MSG_RECV_V3;
+    out_frame[i++] = 0; // SNR
+    out_frame[i++] = 0; // reserved1
+    out_frame[i++] = 0; // reserved2
+  } else {
+    out_frame[i++] = RESP_CODE_CHANNEL_MSG_RECV;
+  }
+  out_frame[i++] = findChannelIdx(flipboard_public);
+  out_frame[i++] = 0; // path_len: no hops
+  out_frame[i++] = TXT_TYPE_PLAIN;
+  memcpy(&out_frame[i], &timestamp, 4);
+  i += 4;
+  int tlen = strlen(line);
+  memcpy(&out_frame[i], line, tlen);
+  i += tlen;
+  addToOfflineQueue(out_frame, i);
+
+  if (_serial->isConnected()) {
+    uint8_t frame[1];
+    frame[0] = PUSH_CODE_MSG_WAITING; // send push 'tickle'
+    _serial->writeFrame(frame, 1);
+  }
+  if (_listener) _listener->onQueueSizeChanged(offline_queue_len);
+}
+
+const char* MyMesh::injectPublicChannelText(const char* text, size_t len) {
+  if (findChannelIdx(flipboard_public) < 0) return "no Public channel";   // removed in the app
+  if (_mgr->getOutboundTotal() >= FLIPBOARD_MAX_OUTBOUND) return "radio busy";
+
+  // Same send path as CMD_SEND_CHANNEL_TXT_MSG, but with the node's default flood scope:
+  // send_scope and send_unscoped are state of the app's session.
+  TransportKey app_scope = send_scope;
+  bool app_unscoped = send_unscoped;
+  memset(send_scope.key, 0, sizeof(send_scope.key));
+  send_unscoped = false;
+  uint32_t timestamp = getRTCClock()->getCurrentTimeUnique();
+  bool ok = sendGroupMessage(timestamp, flipboard_public, _prefs.node_name, text, len);
+  send_scope = app_scope;
+  send_unscoped = app_unscoped;
+
+  if (!ok) return "radio busy";
+  echoBoardSendToApp(timestamp, text, len);
+  return NULL;
+}
+#endif
 
 void MyMesh::onChannelDataRecv(const mesh::GroupChannel &channel, mesh::Packet *pkt, uint16_t data_type,
                                const uint8_t *data, size_t data_len) {
@@ -988,7 +1075,11 @@ void MyMesh::begin() {
   resetContacts();
   _store->loadContacts(this);
   bootstrapRTCfromContacts();
+#ifdef FLIPBOARD_BOARD_LINK
+  flipboard_public = addChannel("Public", PUBLIC_GROUP_PSK)->channel; // first channel added, cannot fail
+#else
   addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure public channel
+#endif
   _store->loadChannels(this);
 
   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
@@ -1182,6 +1273,9 @@ void MyMesh::handleCmdFrame(size_t len) {
       bool success = getChannel(channel_idx, channel);
       if (success && sendGroupMessage(msg_timestamp, channel.channel, _prefs.node_name, text, len - i)) {
         writeOKFrame();
+#ifdef FLIPBOARD_BOARD_LINK
+        if (isFlipboardPublic(channel.channel)) echoAppSendToBoards(text, len - i);
+#endif
       } else {
         writeErrFrame(ERR_CODE_NOT_FOUND); // bad channel_idx
       }

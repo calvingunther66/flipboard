@@ -60,8 +60,10 @@ it to the Flipper**, B shows it on its own BLE/USB — so no double-print.
 
 ## Power
 
-Unchanged and electrically sane. The one USB-C cable powers A; A's 5V pin feeds B;
-Flipper pin 1 (5 V) feeds the LoRa board only. The plan correctly forbids feeding
+As audited: the one USB-C cable powers A; A's 5V pin feeds B; Flipper pin 1 (5 V)
+feeds the LoRa board only. Changed after this audit, 2026-12-30: Flipper pin 1 now
+powers all three boards on one 5 V net, and no USB cable goes into a seated board.
+The audited plan correctly forbade feeding
 the LoRa board from A's 5V pin, since A's Schottky-dropped ~4.6 V is below Heltec's
 4.7 V minimum.
 

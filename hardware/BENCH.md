@@ -76,6 +76,8 @@ Works now: Ping / Node Status, Survey (Wi-Fi / BLE / Dual), Tracker / Locator
 Needs the LoRa32 V3 board (still in transit): "Text via LoRa", LoRa firmware
 modes, and receiving LoRa text. Add it later per `hardware/plan-lora-single/`:
 A GPIO6/7 <-> LoRa GPIO5/4, B GPIO6/7 <-> LoRa GPIO7/6, LoRa 5V from Flipper pin 1.
+The perfboard powers A and B from Flipper pin 1 too, so this rig's USB power does not
+carry over to it.
 
 ## Gotchas
 

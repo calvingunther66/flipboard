@@ -317,13 +317,13 @@ void setup() {
   interface_manager.addInterface(InterfaceType::HardwareSerial, &hardware_serial_interface);
 #endif
 
-#ifdef FLIPBOARD_BOARD_LINK
-  board_link.beginLinks();
-  interface_manager.addInterface(InterfaceType::HardwareSerial, &board_link);
-#endif
-
   the_mesh.startInterface(interface_manager);
   sensors.begin();
+
+#ifdef FLIPBOARD_BOARD_LINK
+  // Not added to interface_manager: the companion session belongs to the phone app.
+  board_link.begin([](const char* text, size_t len) { return the_mesh.injectPublicChannelText(text, len); });
+#endif
 
 #if ENV_INCLUDE_GPS == 1
   the_mesh.applyGpsPrefs();
@@ -344,6 +344,9 @@ void setup() {
 // Called from loop() and from the display busy hook, so both always run the same set.
 static void loopCore() {
   the_mesh.loop();
+#ifdef FLIPBOARD_BOARD_LINK
+  board_link.poll();
+#endif
   interface_manager.loop();
   sensors.loop();
 }

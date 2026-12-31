@@ -1,3 +1,4 @@
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 F = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -21,7 +22,7 @@ C_BRX = "#15803d"
 C_NC = "#9ca3af"
 
 d.text((46, 22), "Electrical schematic — two ESP32-S3 boards and one LoRa32 V3 on the Flipper Zero perfboard", font=font(32, True), fill="#111")
-d.text((46, 68), "ESP32-S3 boards stay inverted, USB-C down. One USB-C power cable on A. Flipper pin 1 powers the one LoRa board. A 5V pin powers B.", font=font(20), fill="#333")
+d.text((46, 68), "Flipper pin 1 (5V) always powers all three boards. No USB cable in any board while it is seated.", font=font(20), fill="#333")
 
 def wire(points, color, width=5):
     d.line(points, fill=color, width=width, joint="curve")
@@ -69,8 +70,8 @@ def esp(x0, title, sub, used):
     d.text((x0+bw/2, y0+14), title, font=font(24, True), fill="#111", anchor="ma")
     d.text((x0+bw/2, y0+48), sub, font=font(16), fill="#555", anchor="ma")
     d.text((x0+bw/2, y0+72), "Pin 1 is the antenna end, now the top. USB-C is the bottom.", font=font(15), fill="#555", anchor="ma")
-    d.text((x0+16, top-22), "Module left (L), viewer's left", font=font(15, True), fill="#333")
-    d.text((x1-16, top-22), "Module right (R), viewer's right", font=font(15, True), fill="#333", anchor="ra")
+    d.text((x0+16, top-22), "Left header (L)", font=font(15, True), fill="#333")
+    d.text((x1-16, top-22), "Right header (R)", font=font(15, True), fill="#333", anchor="ra")
     pos = {}
     for i in range(22):
         yy = top + i*row_h + row_h/2
@@ -83,8 +84,8 @@ def esp(x0, title, sub, used):
         d.text((x1-16, yy), f"{right_pins[i]}   R{i+1}", font=font(17, ru), fill="#111" if ru else "#4b5563", anchor="rm")
     return pos, x0, x1, y1
 
-usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#ea580c", ("L", 22): "#f3f4f6"}
-usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#ea580c", ("R", 21): "#f3f4f6"}
+usedA = {("L", 8): C_FRX, ("L", 9): C_FTX, ("L", 6): C_ATX, ("L", 7): C_ARX, ("R", 4): C_AB, ("R", 5): C_BA, ("L", 21): "#dc2626", ("R", 22): "#f3f4f6"}
+usedB = {("L", 10): C_BA, ("L", 11): C_AB, ("L", 6): C_BTX, ("L", 7): C_BRX, ("L", 21): "#dc2626", ("L", 22): "#f3f4f6"}
 posA, ax0, ax1, ay1 = esp(520, "ESP32-S3 A", "Flipper link, link to B, and link to the one LoRa board", usedA)
 posB, bx0, bx1, by1 = esp(1220, "ESP32-S3 B", "Link to A, passive survey, and direct link to the LoRa board.", usedB)
 
@@ -118,19 +119,17 @@ def lora(x0, y0, title, used):
     return pos, x0, x1, y1
 
 ly0 = ay1 + 150
-posLA, lax0, lax1, lay1 = lora(520, ly0, "LoRa32 V3, linked to ESP32-S3 A and ESP32-S3 B", {("J3", 15): C_ARX, ("J3", 16): C_ATX, ("J3", 17): C_BRX, ("J3", 18): C_BTX, ("J2", 1): "#f3f4f6", ("J2", 2): "#dc2626"})
+posLA, lax0, lax1, lay1 = lora(520, ly0, "LoRa32 V3, linked to A and B", {("J3", 15): C_ARX, ("J3", 16): C_ATX, ("J3", 17): C_BRX, ("J3", 18): C_BTX, ("J2", 1): "#f3f4f6", ("J2", 2): "#dc2626"})
 # Second LoRa board removed.
 
 # Flipper TX
 yy = pin_y[13]
 px, py = posA[("L", 9)]
 wire([(fx1+7, yy), (450, yy), (450, py), (px-8, py)], C_FTX, 5)
-d.text((392, py+14), "TX 13 → A GPIO16", font=font(15, True), fill=C_FTX)
 
 yy = pin_y[14]
 px, py = posA[("L", 8)]
 wire([(fx1+7, yy), (478, yy), (478, py), (px-8, py)], C_FRX, 5)
-d.text((392, py-28), "A GPIO15 → RX 14", font=font(15, True), fill=C_FRX)
 
 # A GPIO1, module right pin 4, faces B. B GPIO18 is module left pin 11.
 px, py = posA[("R", 4)]
@@ -173,18 +172,22 @@ d.text(((bx0+bx1)/2, ay1+178), "Green: LoRa GPIO6 (J3-17) TX → B GPIO7 (L7) RX
 
 # Power: Flipper pin 1 5V to the one LoRa 5V pin (J2 pin 2).
 C_P5 = "#dc2626"
-C_PAB = "#ea580c"
+C_PAB = C_P5
 yy = pin_y[1]
 wire([(fx1+7, yy), (fx1+48, yy), (fx1+48, 128)], C_P5, 5)
 la5x, la5y = posLA[("J2", 2)]
-wire([(fx1+48, 128), (lax0-52, 128), (lax0-52, la5y), (la5x-8, la5y)], C_P5, 5)
+wire([(fx1+48, 128), (lax0-30, 128), (lax0-30, la5y), (la5x-8, la5y)], C_P5, 5)
 
 
 # Power: A 5V L21 to B 5V L21
 px, py = posA[("L", 21)]
 qx, qy = posB[("L", 21)]
 wire([(px-8, py), (414, py), (414, ay1+18), (1188, ay1+18), (1188, qy), (qx-8, qy)], C_PAB, 5)
-d.text((ax0, ay1+22), "Dark orange: A 5V → B 5V. USB-C power on A only.", font=font(15, True), fill=C_PAB, anchor="lm")
+# The two runs above are one 5V net, joined here
+jy = ay1+42
+wire([(lax0-30, jy), (650, jy), (650, ay1+18)], C_P5, 5)
+for x, yy in ((lax0-30, jy), (650, ay1+18)):
+    d.ellipse((x-7, yy-7, x+7, yy+7), fill=C_P5)
 
 # Ground
 gy = lay1 + 46
@@ -193,18 +196,17 @@ for n in (8, 11, 18):
     wire([(fx1+7, yy), (fx1+26, yy)], C_GND, 4)
 wire([(fx1+26, pin_y[8]), (fx1+26, gy)], C_GND, 5)
 
-# A ground L22 is bottom of left header, USB end. Drop left.
-px, py = posA[("L", 22)]
-wire([(px-8, py), (430, py), (430, gy)], C_GND, 4)
-# B ground R21 right side
-qx, qy = posB[("R", 21)]
-wire([(qx+8, qy), (bx1+90, qy), (bx1+90, gy)], C_GND, 4)
+# A ground R22 and B ground L22: the USB-end pins that face each other
+px, py = posA[("R", 22)]
+wire([(px+8, py), (ax1+20, py), (ax1+20, gy)], C_GND, 4)
+qx, qy = posB[("L", 22)]
+wire([(qx-8, qy), (bx0-14, qy), (bx0-14, gy)], C_GND, 4)
 
 # LoRa ground: J2 pin 1
 gx, gyy = posLA[("J2", 1)]
-wire([(gx-8, gyy), (lax0-28, gyy), (lax0-28, gy)], C_GND, 4)
-wire([(fx1+26, gy), (bx1+90, gy)], C_GND, 6)
-d.text((1400, gy+12), "COMMON GROUND — Flipper GND 8, 11, 18 · ESP32-S3 A GND L22 · ESP32-S3 B GND R21 · LoRa GND J2-1", font=font(18, True), fill=C_GND, anchor="ma")
+wire([(gx-8, gyy), (lax0-14, gyy), (lax0-14, gy)], C_GND, 4)
+wire([(fx1+26, gy), (bx0-14, gy)], C_GND, 6)
+d.text((1400, gy+12), "COMMON GROUND — Flipper GND 8, 11, 18 · ESP32-S3 A GND R22 · ESP32-S3 B GND L22 · LoRa GND J2-1", font=font(18, True), fill=C_GND, anchor="ma")
 d.text((1400, gy+40), "Any GND pin on a board is the same net. The LoRa board uses J2 pin 1 for ground.", font=font(16), fill="#444", anchor="ma")
 
 # right notes
@@ -221,8 +223,7 @@ lines = [
     ("Olive: B GPIO6 (L6) → LoRa GPIO7 (J3-18)", False, C_BTX),
     ("Green: LoRa GPIO6 (J3-17) → B GPIO7 (L7)", False, C_BRX),
     ("Black: common ground", False, C_GND),
-    ("Red: Flipper pin 1 (5V) → the one LoRa 5V pin", False, "#dc2626"),
-    ("Dark orange: A 5V pin → B 5V pin", False, "#ea580c"),
+    ("Red: Flipper pin 1 (5V) → LoRa, A and B 5V", False, "#dc2626"),
     ("", False, "#111"),
     ("Why these pins", True, "#111"),
     ("LoRa UART moved to ESP32 GPIO6 TX and GPIO7 RX.", False, "#111"),
@@ -247,15 +248,15 @@ ny0 = gy + 78
 d.rounded_rectangle((40, ny0, 2760, ny0+176), radius=12, outline="#b91c1c", width=3, fill="#fff7f7")
 notes = [
     "POWER RULES",
-    "1. Plug the one USB-C power cable into ESP32-S3 A only. Do not plug the power cable into the Flipper for this plan.",
-    "2. Wire ESP32-S3 A 5V to ESP32-S3 B 5V. Wire Flipper pin 1 (5V) to the one LoRa 5V pin. Leave pin 9 (3V3) unconnected.",
-    "3. Never connect Flipper 5V to a 3V3 pin. Do not plug USB into B or the LoRa board while its 5V pin is fed.",
-    "4. On battery, turn on GPIO → 5V on GPIO, or the LoRa board stays off. All signals are 3.3 V logic. TX goes to RX. Shared ground is required.",
-    "5. Do not transmit LoRa until that board's antenna is connected. USB is still needed on B and the LoRa board only to flash them, with the 5V feed disconnected.",
+    "1. Flipper pin 1 powers all three boards. Turn on GPIO → 5V on GPIO. Never plug USB into A, B or the LoRa board while it is seated.",
+    "2. Take the perfboard off the Flipper before charging the Flipper or connecting it to a computer.",
+    "3. Never connect 5V to a 3V3 pin. Leave Flipper pin 9 (3V3) unconnected. All signals are 3.3 V logic. TX goes to RX. Shared ground is required.",
+    "4. To flash a board over USB, lift it out of its socket. Do not connect a battery to the LoRa board.",
+    "5. Connect the 915 MHz antenna before the LoRa board gets power. Flipper pin 1 is rated 1.2 A; do not run the optional Wi-Fi transmit suite on this board.",
 ]
 for i, t in enumerate(notes):
     d.text((60, ny0+10+i*27), t, font=font(18, i==0), fill="#7f1d1d" if i==0 else "#111")
 
 img = img.crop((0, 0, W, ny0+196))
-img.save("/workspace/flipboard/hardware/plan-lora-single/schematic.png")
+img.save(Path(__file__).resolve().parent / "schematic.png")
 print("saved", img.size, "ny0", ny0, "lay1", lay1)
